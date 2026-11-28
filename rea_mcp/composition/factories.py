@@ -47,6 +47,7 @@ from ..providers.javascript import JavaScriptApplicationProvider
 from ..providers.model_artifact import ModelArtifactProvider
 from ..providers.native_exports import NativeExportsProvider
 from ..providers.network_capture import MitmproxyProvider, NetworkCaptureProvider
+from ..providers.ntfs import NtfsJournalProvider
 from ..providers.objdump import ObjdumpProvider
 from ..providers.optional_engines import (
     BrowserProvider,
@@ -56,9 +57,11 @@ from ..providers.optional_engines import (
     JebProvider,
     RecordedCrashProvider,
 )
+from ..providers.package_artifacts import PackageArtifactsProvider
 from ..providers.pcap import PcapProvider
 from ..providers.pe_certificates import PeCertificatesProvider
 from ..providers.pe_resources import PeResourcesProvider
+from ..providers.pe_unwind import PeUnwindProvider
 from ..providers.plist import PlistProvider
 from ..providers.python_pyc import PythonPycProvider
 from ..providers.reference import ReferenceSourceProvider
@@ -67,7 +70,9 @@ from ..providers.rizin import RizinProvider
 from ..providers.rust import RustBinaryProvider
 from ..providers.signals import SignalCaptureProvider
 from ..providers.sqlite import SqliteDatabaseProvider
+from ..providers.uefi import UefiProvider
 from ..providers.upstream68 import Upstream68Provider
+from ..providers.v8_cache import V8CodeCacheProvider
 from ..providers.wasm import WasmArtifactProvider
 from ..providers.web_runtime import WebRuntimeProvider
 
@@ -139,6 +144,11 @@ def build_providers() -> list[AnalysisProvider]:
         InterfaceBuilderProvider(),
         ElectronFuseProvider(),
         PeResourcesProvider(),
+        PackageArtifactsProvider(),
+        UefiProvider(),
+        V8CodeCacheProvider(),
+        PeUnwindProvider(),
+        NtfsJournalProvider(),
     ]
 
 

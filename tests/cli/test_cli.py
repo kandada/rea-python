@@ -593,3 +593,14 @@ def test_update_check_cli(monkeypatch) -> None:
     payload = json.loads(result.stdout)
     assert payload["upgrade_available"] is True
     assert payload["latest_version"] == "0.1.61"
+
+
+def test_capabilities_reports_availability() -> None:
+    payload = json.loads(runner.invoke(app, ["capabilities"]).stdout)
+    javascript = next(item for item in payload["providers"] if item["id"] == "javascript")
+    assert javascript["available"] is True
+    assert "inspect_javascript_dataflow" in payload["available_operations"]
+    assert any(
+        operation in payload["unavailable_operations"]
+        for operation in ("analyze", "list_adb_devices", "inspect_evm_interface")
+    )

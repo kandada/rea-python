@@ -1782,6 +1782,38 @@ TOOL_CONTRACTS: tuple[ToolContract, ...] = (
         operation=None,
         returns_evidence=False,
     ),
+    _analysis_contract(
+        "inspect_binary_hardening",
+        "PE/ELF/Mach-O mitigation flags.",
+        AnalysisInput,
+    ),
+    _analysis_contract("inspect_macho", "Mach-O/fat slices and metadata.", AnalysisInput),
+    _analysis_contract("inspect_pe_imports", "PE imports and delay imports.", AnalysisInput),
+    _analysis_contract(
+        "inspect_pe_load_config", "PE load-config and TLS callbacks.", AnalysisInput
+    ),
+    _analysis_contract("inspect_pe_overlay", "PE data appended after sections.", AnalysisInput),
+    _analysis_contract("inspect_devicetree", "Flattened device tree nodes.", AnalysisInput),
+    _analysis_contract("inspect_apple_ips", "Apple IPS crash report metadata.", AnalysisInput),
+    _analysis_contract("inspect_il2cpp_metadata", "Unity IL2CPP metadata tables.", AnalysisInput),
+    _analysis_contract("inspect_elf_unwind_ranges", "ELF unwind table inventory.", AnalysisInput),
+    _analysis_contract("inspect_uefi_nvram", "UEFI NVRAM candidate inventory.", AnalysisInput),
+    _analysis_contract(
+        "inspect_ntfs_journal", "Offline NTFS MFT and USN journal inventory.", AnalysisInput
+    ),
+    _analysis_contract("inspect_pe_unwind_ranges", "PE x64 unwind ranges.", AnalysisInput),
+    _analysis_contract("inspect_v8_code_cache", "V8 code-cache container.", AnalysisInput),
+    _analysis_contract("inspect_uefi_firmware", "UEFI firmware volume inventory.", AnalysisInput),
+    _analysis_contract("extract_uefi_firmware", "Extract UEFI firmware volumes.", AnalysisInput),
+    _analysis_contract("inspect_dwarf_units", "ELF DWARF compilation-unit headers.", AnalysisInput),
+    _analysis_contract("inspect_deb_package", "Debian package inventory.", AnalysisInput),
+    _analysis_contract("inspect_nuget_nupkg", "NuGet package inventory.", AnalysisInput),
+    _analysis_contract("inspect_vsix_package", "VS Code extension inventory.", AnalysisInput),
+    _analysis_contract("inspect_oci_image_layout", "OCI image layout inventory.", AnalysisInput),
+    _analysis_contract("inspect_windows_shortcut", "Windows shell link metadata.", AnalysisInput),
+    _analysis_contract("inspect_elf_dependencies", "ELF dynamic dependencies.", AnalysisInput),
+    _analysis_contract("inspect_elf_debug_link", "ELF debuglink and build-id.", AnalysisInput),
+    _analysis_contract("inspect_kernel_module", "Linux kernel module modinfo.", AnalysisInput),
     ToolContract(
         name="providers",
         description="List configured analysis providers and their operations.",

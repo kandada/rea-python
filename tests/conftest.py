@@ -2,6 +2,17 @@
 
 Builders produce small, self-contained binaries so provider tests do not depend
 on a compiler, toolchain, or the host platform.
+
+Cross-platform test rules (learned from CI failures):
+- Never compare filesystem paths with "/" literals; compare ``Path`` objects.
+- POSIX shell/script fixtures must be skipped with ``os.name == "nt"``.
+- Prefer in-process servers and ``port=0`` over subprocess/fixed ports.
+- Do not use ``/bin/*`` or ``sys.executable`` as deterministic test payloads;
+  synthesize a valid ELF/PE instead.
+- Windows has no ``fcntl`` or POSIX signals; guard/unavailable paths must be
+  exercised or explicitly skipped.
+- External command strings must use ``rea_mcp.process.argv.split_command`` so
+  Windows backslashes are not consumed by POSIX ``shlex``.
 """
 
 from __future__ import annotations

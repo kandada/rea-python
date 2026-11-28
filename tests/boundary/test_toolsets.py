@@ -28,14 +28,14 @@ def test_core_catalog_is_small_and_contains_task_entrypoints() -> None:
     assert len(core) <= 25
     assert {"open_binary", "inspect_artifact", "triage", "decompile", "evidence_export"} <= names
     full = _catalog("full")
-    assert len(full) == 292
+    assert len(full) == 354
     assert len(core) < len(full) // 5
 
 
 def test_domain_toolsets_are_bounded() -> None:
     for name in ("native", "web", "android", "managed", "evidence", "external"):
         tools = _catalog(name)
-        assert 15 <= len(tools) < 292, name
+        assert 15 <= len(tools) < 354, name
     web = {tool.name for tool in _catalog("web")}
     assert "inspect_web_page" in web
     assert "decompile_android_class" not in web

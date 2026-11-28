@@ -247,8 +247,10 @@ def _classify_unknown(path: Path) -> TargetFormat:
 
 
 def _detect_directory(path: Path) -> Detection:
-    if (path / "package.json").is_file() or (path / "app.asar").exists():
-        return "asar", None, ()
+    # A directory remains a directory even when it contains package.json or
+    # app.asar. Treating it as ASAR makes providers try to open a directory as a
+    # file; callers should pass app.asar itself when they want the archive.
+    del path
     return "directory", None, ()
 
 

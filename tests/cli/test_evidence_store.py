@@ -143,6 +143,8 @@ def test_unknown_store_missing_source_is_explicit(tmp_path: Path, monkeypatch) -
     assert payload["count"] == 0
     assert payload["source"] == "missing"
     assert payload["project"] is None
+    # Compare Path objects: Windows uses "\" and a "/.rea/..." string check
+    # fails there even though the store path is correct.
     assert Path(payload["store"]) == tmp_path / ".rea/evidence.json"
 
 

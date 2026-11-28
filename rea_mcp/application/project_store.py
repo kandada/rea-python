@@ -51,6 +51,8 @@ def _project_lock(root: Path) -> Iterator[None]:
                 lock_ex = getattr(fcntl, "LOCK_EX", None)
                 if flock is not None and lock_ex is not None:
                     flock(handle.fileno(), lock_ex)
+            # Windows has no fcntl. Missing ImportError must be suppressed here
+            # and in the finally block, or every project operation fails.
             except (ImportError, OSError):
                 pass
             yield

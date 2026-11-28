@@ -23,6 +23,8 @@ def split_command(value: str) -> list[str]:
     if not value.strip():
         return []
     if os.name == "nt":
+        # POSIX mode would turn C:\tools\app.exe into C:toolsapp.exe.
+        # Non-POSIX mode preserves backslashes but retains outer quotes.
         return [_unquote(part) for part in shlex.split(value, posix=False)]
     return shlex.split(value)
 

@@ -27,13 +27,18 @@ class BinaryLayoutProvider(AnalysisProvider):
         return _PROVIDER
 
     def capabilities(self) -> tuple[CapabilityDescriptor, ...]:
-        return (
+        return tuple(
             CapabilityDescriptor(
-                operation="inspect_binary_layout",
+                operation=operation,
                 provider=_PROVIDER,
                 effects=CapabilityEffects(),
                 limitations=("Static inspection only; the target is never executed.",),
-            ),
+            )
+            for operation in (
+                "inspect_binary_layout",
+                "inspect_binary_hardening",
+                "inspect_macho",
+            )
         )
 
     def supports(self, target: BinaryTarget) -> TargetSupport:
@@ -53,11 +58,22 @@ class BinaryLayoutProvider(AnalysisProvider):
         profile: AnalysisProfile | None,
     ) -> Result[AnalysisExecution, AnalysisError]:
         del parameters, profile
-        if operation != "inspect_binary_layout":
+        if operation not in (
+            "inspect_binary_layout",
+            "inspect_binary_hardening",
+            "inspect_macho",
+        ):
             return err(
                 AnalysisInputError(
                     operation=operation, message=f"unsupported operation {operation}"
                 )
+            )
+        if operation == "inspect_macho" and target.format not in (
+            "mach-o",
+            "mach-o-universal",
+        ):
+            return err(
+                AnalysisInputError(operation=operation, message="target is not a Mach-O image")
             )
         try:
             with open_target(target.path) as data:
@@ -79,6 +95,8 @@ class BinaryLayoutProvider(AnalysisProvider):
                     message=f"Could not parse a {target.format} header for {target.path}",
                 )
             )
+        if operation == "inspect_binary_hardening":
+            result = _hardening_projection(result)
         return ok(AnalysisExecution(result=result, provider=_PROVIDER))
 
 
@@ -202,6 +220,29 @@ def _macho_slice(data: bytes | mmap.mmap) -> dict[str, Any] | None:
         "imports": info.imports[:512],
         "mitigations": macho_mitigations(info),
         "limitations": info.limitations,
+    }
+
+
+def _hardening_projection(layout: dict[str, Any]) -> dict[str, Any]:
+    if layout.get("format") == "mach-o-universal":
+        slices = []
+        for item in layout.get("slices") or []:
+            slices.append(
+                {
+                    "architecture": item.get("architecture"),
+                    "mitigations": item.get("mitigations"),
+                    "error": item.get("error"),
+                }
+            )
+        return {
+            "format": "mach-o-universal",
+            "slices": slices,
+            "slice_count": len(slices),
+        }
+    return {
+        "format": layout.get("format"),
+        "architecture": layout.get("architecture"),
+        "mitigations": layout.get("mitigations"),
     }
 
 

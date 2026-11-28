@@ -31,6 +31,11 @@ _OPERATIONS = (
     "inspect_flattened_devicetree",
     "inspect_protobuf_body",
     "inspect_packaged_application",
+    "inspect_pe_imports",
+    "inspect_pe_load_config",
+    "inspect_pe_overlay",
+    "inspect_devicetree",
+    "inspect_apple_ips",
 )
 _MAX_ITEMS = 500
 
@@ -245,6 +250,54 @@ class Upstream68Provider(AnalysisProvider):
                     limitations=tuple(limitations),
                 )
             )
+        if operation == "inspect_pe_imports":
+            info = parse_pe(data)
+            if info is None:
+                return err(AnalysisInputError(operation=operation, message="not a PE file"))
+            imports, limitations = _pe_imports(data, info)
+            return ok(
+                AnalysisExecution(
+                    result={
+                        "format": "pe-imports",
+                        "imports": imports,
+                        "delay_imports": _pe_delay(data, info),
+                        "dll_count": len(imports),
+                        "import_count": sum(len(item["functions"]) for item in imports),
+                    },
+                    provider=self.identity(),
+                    limitations=tuple(limitations),
+                )
+            )
+        if operation == "inspect_pe_load_config":
+            info = parse_pe(data)
+            if info is None:
+                return err(AnalysisInputError(operation=operation, message="not a PE file"))
+            return ok(
+                AnalysisExecution(
+                    result={
+                        "format": "pe-load-config",
+                        "load_config": _pe_load_config(data, info),
+                        "tls": _pe_tls(data, info),
+                    },
+                    provider=self.identity(),
+                )
+            )
+        if operation == "inspect_pe_overlay":
+            info = parse_pe(data)
+            if info is None:
+                return err(AnalysisInputError(operation=operation, message="not a PE file"))
+            return ok(
+                AnalysisExecution(
+                    result={"format": "pe-overlay", **_pe_overlay(data, info)},
+                    provider=self.identity(),
+                )
+            )
+        if operation == "inspect_apple_ips":
+            try:
+                result = _apple_ips(data)
+            except ValueError as cause:
+                return err(AnalysisInputError(operation=operation, message=str(cause)))
+            return ok(AnalysisExecution(result=result, provider=self.identity()))
         if operation == "inspect_dol_executable":
             if len(data) < 0x100:
                 return err(
@@ -288,7 +341,7 @@ class Upstream68Provider(AnalysisProvider):
                     provider=self.identity(),
                 )
             )
-        if operation == "inspect_flattened_devicetree":
+        if operation in ("inspect_flattened_devicetree", "inspect_devicetree"):
             if len(data) < 40 or data[:4] != b"\xd0\x0d\xfe\xed":
                 return err(
                     AnalysisInputError(operation=operation, message="not a flattened device tree")
@@ -449,6 +502,71 @@ class Upstream68Provider(AnalysisProvider):
         return err(
             AnalysisInputError(operation=operation, message=f"unsupported operation {operation}")
         )
+
+
+def _pe_overlay(data: bytes, info: PeInfo) -> dict[str, Any]:
+    last = 0
+    for section in info.sections:
+        last = max(last, section.pointer_to_raw_data + section.size_of_raw_data)
+    if last >= len(data):
+        return {"has_overlay": False, "overlay": None, "file_size": len(data)}
+    overlay = data[last:]
+    return {
+        "has_overlay": True,
+        "overlay": {
+            "offset": last,
+            "size": len(overlay),
+            "sha256": hashlib.sha256(overlay).hexdigest(),
+            "prefix_hex": overlay[:64].hex(),
+        },
+        "file_size": len(data),
+    }
+
+
+def _apple_ips(data: bytes) -> dict[str, Any]:
+    text = data.decode("utf-8", errors="replace")
+    document: Any = None
+    candidates: list[dict[str, Any]] = []
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, dict):
+            candidates.append(parsed)
+    except ValueError:
+        pass
+    if not candidates:
+        # .ips files may start with a metadata JSON line followed by the report.
+        for line in text.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                candidate = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(candidate, dict):
+                candidates.append(candidate)
+    for candidate in candidates:
+        if any(key in candidate for key in ("bug_type", "exception", "process", "app_name")):
+            document = candidate
+            break
+    if document is None and candidates:
+        document = candidates[-1]
+    if not isinstance(document, dict):
+        raise ValueError("Apple IPS contains no JSON object")
+    exception = document.get("exception")
+    termination = document.get("termination")
+    return {
+        "format": "apple-ips",
+        "bug_type": document.get("bug_type"),
+        "name": document.get("name") or document.get("process") or document.get("app_name"),
+        "timestamp": document.get("timestamp"),
+        "exception": exception,
+        "termination": termination,
+        "is_crash": bool(exception or termination or document.get("bug_type")),
+        "top_level_keys": sorted(str(key) for key in document),
+        "threads": len(document.get("threads") or []),
+        "images": len(document.get("usedImages") or document.get("images") or []),
+    }
 
 
 def _node_sea_blob(data: bytes) -> dict[str, Any] | None:

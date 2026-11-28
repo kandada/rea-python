@@ -78,3 +78,11 @@ def test_parse_java_class_format(tmp_path: Path) -> None:
     assert result.ok
     assert result.value.format == "java-class"
     assert result.value.kind == "object"
+
+
+def test_directory_with_package_json_is_not_asar(tmp_path: Path) -> None:
+    (tmp_path / "package.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "app.asar").write_bytes(b"asar")
+    result = parse_binary_target(tmp_path)
+    assert result.ok
+    assert result.value.format == "directory"

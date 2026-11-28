@@ -38,7 +38,12 @@ from ..composition.factories import build_providers
 from ..config.settings import AppConfig
 from ..contracts.schemas import compact_input_schema
 from ..contracts.tool_contracts import TOOL_CONTRACTS
-from ..domain.analysis_error import AnalysisInputError, NoBinaryOpenError, project_analysis_error
+from ..domain.analysis_error import (
+    AnalysisError,
+    AnalysisInputError,
+    NoBinaryOpenError,
+    project_analysis_error,
+)
 from ..domain.binary_target import TargetFormat, TargetKind
 from ..domain.comparison import compare_evidence as compare_evidence_fn
 from ..domain.evidence import parse_evidence
@@ -51,6 +56,17 @@ _ANALYSIS_TOOLS = [
 
 def _error_payload(error: Any) -> str:
     return json.dumps(project_analysis_error(error), ensure_ascii=False)
+
+
+def _application_result(operation: str, call: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    try:
+        return call()
+    except AnalysisError as cause:
+        raise ToolError(_error_payload(cause)) from cause
+    except Exception as cause:
+        raise ToolError(
+            _error_payload(AnalysisInputError(operation=operation, message=str(cause)))
+        ) from cause
 
 
 def _open_if_needed(
@@ -622,11 +638,423 @@ def build_mcp_server(session: BinarySession, config: AppConfig | None = None) ->
     def providers() -> dict[str, Any]:
         return {"providers": session.providers()}
 
+    @server.tool(name="observe_native_calls", description="Observe native calls via Frida.")
+    def observe_native_calls(
+        target: str,
+        args: list[str] | None = None,
+        duration: float = 3.0,
+        spawn: bool = False,
+        allow_execute: bool = False,
+        timeout: float = 20.0,
+    ) -> dict[str, Any]:
+        from ..application.cli_compat import observe_native_calls as _observe
+
+        return _application_result(
+            "observe_native_calls",
+            lambda: _observe(
+                target,
+                args=list(args or []),
+                duration=duration,
+                spawn=spawn,
+                allow_execute=allow_execute,
+                timeout=timeout,
+            ),
+        )
+
+    @server.tool(name="observe_native_ui", description="Observe native UI elements.")
+    def observe_native_ui(process: str, allow_ui: bool = False) -> dict[str, Any]:
+        from ..application.cli_compat import observe_native_ui as _observe
+
+        return _application_result(
+            "observe_native_ui", lambda: _observe(process, allow_ui=allow_ui)
+        )
+
+    @server.tool(name="capture_native_ui_scenario", description="Run an AppleScript UI scenario.")
+    def capture_native_ui_scenario(
+        script: str, output: str | None = None, allow_ui: bool = False
+    ) -> dict[str, Any]:
+        from ..application.cli_compat import capture_native_ui_scenario as _capture
+
+        return _application_result(
+            "capture_native_ui_scenario",
+            lambda: _capture(script, output=output, allow_ui=allow_ui),
+        )
+
+    @server.tool(name="trace_dylib_resolution", description="Trace dyld library resolution.")
+    def trace_dylib_resolution(
+        path: str,
+        args: list[str] | None = None,
+        timeout: float = 30.0,
+        allow_execute: bool = False,
+    ) -> dict[str, Any]:
+        from ..application.cli_compat import trace_dylib_resolution as _trace
+
+        return _application_result(
+            "trace_dylib_resolution",
+            lambda: _trace(
+                path, allow_execute=allow_execute, args=list(args or []), timeout=timeout
+            ),
+        )
+
+    @server.tool(name="inspect_signature", description="Inspect a Mach-O code signature.")
+    def inspect_signature(path: str) -> dict[str, Any]:
+        from ..application.cli_compat import inspect_signature as _inspect
+
+        return _application_result("inspect_signature", lambda: _inspect(path))
+
+    @server.tool(name="decompile_all", description="Decompile all discovered procedures.")
+    def decompile_all(
+        path: str | None = None,
+        limit: int = 20,
+        max_bytes_per_function: int = 64_000,
+    ) -> dict[str, Any]:
+        from ..application.upstream_tools import decompile_all as _decompile_all
+
+        _open_if_needed(session, path)
+        return _application_result(
+            "decompile_all",
+            lambda: _decompile_all(
+                session, limit=limit, max_bytes_per_function=max_bytes_per_function
+            ),
+        )
+
+    @server.tool(
+        name="inspect_native_dispatch_metadata",
+        description="Inspect native dispatch metadata.",
+    )
+    def inspect_native_dispatch_metadata(path: str) -> dict[str, Any]:
+        from ..application.cli_compat import inspect_native_dispatch_metadata as _inspect
+
+        return _application_result("inspect_native_dispatch_metadata", lambda: _inspect(path))
+
+    @server.tool(name="update_analysis_settings", description="Write analysis settings.")
+    def update_analysis_settings(
+        settings: dict[str, Any], project: str | None = None
+    ) -> dict[str, Any]:
+        from ..application.upstream_tools import update_analysis_settings as _update
+
+        return _application_result(
+            "update_analysis_settings",
+            lambda: _update(settings, project=project),
+        )
+
+    @server.tool(name="demangle_swift", description="Demangle Swift symbols.")
+    def demangle_swift(symbols: list[str]) -> dict[str, Any]:
+        from ..application.cli_compat import demangle_swift as _demangle
+
+        return _application_result("demangle_swift", lambda: _demangle(symbols))
+
+    @server.tool(name="extract_artifact", description="Extract a zip/tar artifact safely.")
+    def extract_artifact(path: str, output: str, overwrite: bool = False) -> dict[str, Any]:
+        from ..application.cli_compat import extract_artifact as _extract
+
+        return _application_result(
+            "extract_artifact", lambda: _extract(path, output, overwrite=overwrite)
+        )
+
+    @server.tool(name="export_environment_bundle", description="Export an environment bundle.")
+    def export_environment_bundle(
+        manifest: str,
+        evidence: str,
+        directory: str,
+        name: str | None = None,
+        package_tarball: str | None = None,
+    ) -> dict[str, Any]:
+        from ..application.upstream_tools import export_environment_bundle as _export
+
+        return _application_result(
+            "export_environment_bundle",
+            lambda: _export(
+                manifest, evidence, directory, name=name, package_tarball=package_tarball
+            ),
+        )
+
+    @server.tool(name="inspect_elf_unwind_ranges", description="ELF unwind table inventory.")
+    def inspect_elf_unwind_ranges(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_elf_unwind_ranges", path, {})
+
+    @server.tool(name="inspect_uefi_nvram", description="UEFI NVRAM candidate inventory.")
+    def inspect_uefi_nvram(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_uefi_nvram", path, {})
+
+    @server.tool(
+        name="inspect_ntfs_journal", description="Correlate offline NTFS MFT and USN journal."
+    )
+    def inspect_ntfs_journal(
+        mft_path: str,
+        journal_path: str,
+        start_file_offset: int = 0,
+        max_rows: int = 100,
+    ) -> dict[str, Any]:
+        return _analysis(
+            session,
+            "inspect_ntfs_journal",
+            mft_path,
+            {
+                "journal_path": journal_path,
+                "start_file_offset": start_file_offset,
+                "max_rows": max_rows,
+            },
+        )
+
+    @server.tool(name="start_build_computer", description="Start a local build computer.")
+    def start_build_computer(
+        project: str | None = None, workspace: str | None = None, name: str = "build"
+    ) -> dict[str, Any]:
+        from ..application.build_computer import start_build_computer as _start
+
+        return _application_result(
+            "start_build_computer",
+            lambda: _start(project=project, workspace=workspace, name=name),
+        )
+
+    @server.tool(name="close_build_computer", description="Close the build computer.")
+    def close_build_computer(project: str | None = None) -> dict[str, Any]:
+        from ..application.build_computer import close_build_computer as _close
+
+        return _application_result("close_build_computer", lambda: _close(project=project))
+
+    @server.tool(name="act_on_build_computer", description="Perform one build-computer action.")
+    def act_on_build_computer(
+        action: str,
+        arguments: dict[str, Any] | None = None,
+        project: str | None = None,
+        allow_execute: bool = False,
+    ) -> dict[str, Any]:
+        from ..application.build_computer import act_on_build_computer as _act
+
+        return _application_result(
+            "act_on_build_computer",
+            lambda: _act(action, arguments, project=project, allow_execute=allow_execute),
+        )
+
+    @server.tool(name="check_build_task", description="Run declarative build-task checks.")
+    def check_build_task(task: dict[str, Any], project: str | None = None) -> dict[str, Any]:
+        from ..application.build_computer import check_build_task as _check
+
+        return _application_result("check_build_task", lambda: _check(task, project=project))
+
+    @server.tool(name="measure_build_task", description="Measure build workspace.")
+    def measure_build_task(project: str | None = None, path: str | None = None) -> dict[str, Any]:
+        from ..application.build_computer import measure_build_task as _measure
+
+        return _application_result(
+            "measure_build_task", lambda: _measure(project=project, path=path)
+        )
+
+    @server.tool(name="record_build_consent", description="Record build consent.")
+    def record_build_consent(
+        kind: str, value: str, project: str | None = None, note: str = ""
+    ) -> dict[str, Any]:
+        from ..application.build_computer import record_build_consent as _record
+
+        return _application_result(
+            "record_build_consent",
+            lambda: _record(kind, value, project=project, note=note),
+        )
+
+    @server.tool(name="export_build_environment", description="Export build environment.")
+    def export_build_environment(project: str | None = None) -> dict[str, Any]:
+        from ..application.build_computer import export_build_environment as _export
+
+        return _application_result("export_build_environment", lambda: _export(project=project))
+
+    @server.tool(name="mark_build_checkpoint", description="Record a build checkpoint.")
+    def mark_build_checkpoint(
+        name: str, project: str | None = None, note: str = ""
+    ) -> dict[str, Any]:
+        from ..application.build_computer import mark_build_checkpoint as _mark
+
+        return _application_result(
+            "mark_build_checkpoint", lambda: _mark(name, project=project, note=note)
+        )
+
+    @server.tool(name="start_build_capture", description="Start a captured build command.")
+    def start_build_capture(
+        command: list[str],
+        project: str | None = None,
+        timeout: float = 300.0,
+        allow_execute: bool = False,
+    ) -> dict[str, Any]:
+        from ..application.build_computer import start_build_capture as _start
+
+        return _application_result(
+            "start_build_capture",
+            lambda: _start(
+                list(command),
+                project=project,
+                timeout=timeout,
+                allow_execute=allow_execute,
+            ),
+        )
+
+    @server.tool(name="stop_build_capture", description="Stop build capture.")
+    def stop_build_capture(project: str | None = None) -> dict[str, Any]:
+        from ..application.build_computer import stop_build_capture as _stop
+
+        return _application_result("stop_build_capture", lambda: _stop(project=project))
+
+    @server.tool(name="guided_workflows", description="List guided investigation workflows.")
+    def guided_workflows() -> dict[str, Any]:
+        from ..application.upstream_extras import guided_workflows as _workflows
+
+        return _application_result("guided_workflows", _workflows)
+
+    @server.tool(
+        name="compare_static_and_observed_endpoints",
+        description="Compare static and observed endpoints.",
+    )
+    def compare_static_and_observed_endpoints(static: str, observed: str) -> dict[str, Any]:
+        from ..application.upstream_extras import (
+            compare_static_and_observed_endpoints as _compare,
+        )
+
+        return _application_result(
+            "compare_static_and_observed_endpoints", lambda: _compare(static, observed)
+        )
+
+    @server.tool(
+        name="inspect_kernel_build_config", description="Inventory kernel CONFIG_* values."
+    )
+    def inspect_kernel_build_config(path: str) -> dict[str, Any]:
+        from ..application.upstream_extras import inspect_kernel_build_config as _inspect
+
+        return _application_result("inspect_kernel_build_config", lambda: _inspect(path))
+
+    @server.tool(name="decode_interface_builder", description="Decode Interface Builder classes.")
+    def decode_interface_builder(path: str) -> dict[str, Any]:
+        from ..application.upstream_extras import decode_interface_builder as _decode
+
+        return _application_result("decode_interface_builder", lambda: _decode(path))
+
+    @server.tool(name="inspect_android_jni_bindings", description="Inventory APK JNI bindings.")
+    def inspect_android_jni_bindings(path: str) -> dict[str, Any]:
+        from ..application.upstream_extras import inspect_android_jni_bindings as _inspect
+
+        return _application_result("inspect_android_jni_bindings", lambda: _inspect(path))
+
+    @server.tool(name="inspect_native_initializers", description="Inspect native initializers.")
+    def inspect_native_initializers(path: str) -> dict[str, Any]:
+        from ..application.upstream_extras import inspect_native_initializers as _inspect
+
+        return _application_result("inspect_native_initializers", lambda: _inspect(path))
+
+    @server.tool(name="open_bundle_resources", description="List environment bundle resources.")
+    def open_bundle_resources(path: str) -> dict[str, Any]:
+        from ..application.upstream_extras import open_bundle_resources as _open
+
+        return _application_result("open_bundle_resources", lambda: _open(path))
+
+    @server.tool(name="discover_tools", description="Discover registered tools.")
+    def discover_tools(
+        query: str | None = None,
+        toolset: str | None = None,
+        access: str | None = None,
+        offset: int = 0,
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        from ..application.upstream_tools import discover_tools as _discover
+
+        return _application_result(
+            "discover_tools",
+            lambda: _discover(
+                query=query, toolset=toolset, access=access, offset=offset, limit=limit
+            ),
+        )
+
+    @server.tool(name="inspect_analysis_settings", description="Show effective analysis settings.")
+    def inspect_analysis_settings() -> dict[str, Any]:
+        from ..application.upstream_tools import inspect_analysis_settings as _settings
+
+        return _application_result("inspect_analysis_settings", _settings)
+
+    @server.tool(name="reset_investigation", description="Remove persisted Evidence sidecar.")
+    def reset_investigation(project: str | None = None, confirm: bool = False) -> dict[str, Any]:
+        from ..application.upstream_tools import reset_investigation as _reset
+
+        return _application_result(
+            "reset_investigation", lambda: _reset(project=project, confirm=confirm)
+        )
+
+    @server.tool(name="search_guidance", description="Search bundled workflow guidance.")
+    def search_guidance(query: str, offset: int = 0, limit: int = 10) -> dict[str, Any]:
+        from ..application.upstream_tools import search_guidance as _search
+
+        return _application_result(
+            "search_guidance", lambda: _search(query, offset=offset, limit=limit)
+        )
+
+    @server.tool(name="read_guidance_section", description="Read one guidance section.")
+    def read_guidance_section(section_id: str) -> dict[str, Any]:
+        from ..application.upstream_tools import read_guidance_section as _read
+
+        return _application_result("read_guidance_section", lambda: _read(section_id))
+
+    @server.tool(name="list_architectures", description="List supported binary architectures.")
+    def list_architectures() -> dict[str, Any]:
+        from ..application.cli_compat import list_architectures as _list
+
+        return _application_result("list_architectures", _list)
+
+    @server.tool(name="inspect_api_contract", description="Inventory API contracts.")
+    def inspect_api_contract(path: str) -> dict[str, Any]:
+        from ..application.upstream_tools import inspect_api_contract as _inspect
+
+        return _application_result("inspect_api_contract", lambda: _inspect(path))
+
+    @server.tool(
+        name="inspect_maven_gradle_metadata", description="Inventory Maven/Gradle metadata."
+    )
+    def inspect_maven_gradle_metadata(path: str) -> dict[str, Any]:
+        from ..application.upstream_tools import inspect_maven_gradle_metadata as _inspect
+
+        return _application_result("inspect_maven_gradle_metadata", lambda: _inspect(path))
+
+    @server.tool(name="inspect_playwright_trace", description="Inventory a Playwright trace.")
+    def inspect_playwright_trace(path: str) -> dict[str, Any]:
+        from ..application.upstream_tools import inspect_playwright_trace as _inspect
+
+        return _application_result("inspect_playwright_trace", lambda: _inspect(path))
+
     @server.tool(
         name="inspect_binary_layout", description="Sections, segments, symbols and mitigations."
     )
     def inspect_binary_layout(path: str | None = None) -> dict[str, Any]:
         return _analysis(session, "inspect_binary_layout", path, {})
+
+    @server.tool(name="inspect_binary_hardening", description="PE/ELF/Mach-O mitigation flags.")
+    def inspect_binary_hardening(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_binary_hardening", path, {})
+
+    @server.tool(name="inspect_macho", description="Mach-O/fat slices and metadata.")
+    def inspect_macho(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_macho", path, {})
+
+    @server.tool(name="inspect_pe_imports", description="PE imports and delay imports.")
+    def inspect_pe_imports(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_pe_imports", path, {})
+
+    @server.tool(name="inspect_pe_load_config", description="PE load-config and TLS callbacks.")
+    def inspect_pe_load_config(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_pe_load_config", path, {})
+
+    @server.tool(name="inspect_pe_overlay", description="PE data appended after sections.")
+    def inspect_pe_overlay(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_pe_overlay", path, {})
+
+    @server.tool(name="inspect_devicetree", description="Flattened device tree nodes.")
+    def inspect_devicetree(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_devicetree", path, {})
+
+    @server.tool(name="inspect_apple_ips", description="Apple IPS crash report metadata.")
+    def inspect_apple_ips(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_apple_ips", path, {})
+
+    @server.tool(name="inspect_il2cpp_metadata", description="Unity IL2CPP metadata tables.")
+    def inspect_il2cpp_metadata(
+        path: str | None = None, binary_path: str | None = None
+    ) -> dict[str, Any]:
+        return _analysis(session, "inspect_il2cpp_metadata", path, {"binary_path": binary_path})
 
     @server.tool(name="inspect_byte_entropy", description="File and block byte entropy.")
     def inspect_byte_entropy(
@@ -677,6 +1105,82 @@ def build_mcp_server(session: BinarySession, config: AppConfig | None = None) ->
         path: str | None = None, detail: str = "complete"
     ) -> dict[str, Any]:
         return _analysis(session, "inspect_desktop_application", path, {"detail": detail})
+
+    @server.tool(name="inspect_pe_unwind_ranges", description="PE x64 unwind ranges.")
+    def inspect_pe_unwind_ranges(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_pe_unwind_ranges", path, {})
+
+    @server.tool(name="inspect_v8_code_cache", description="Inspect a V8 code-cache container.")
+    def inspect_v8_code_cache(
+        path: str | None = None,
+        max_strings: int = 4096,
+        min_string_bytes: int = 4,
+    ) -> dict[str, Any]:
+        return _analysis(
+            session,
+            "inspect_v8_code_cache",
+            path,
+            {"max_strings": max_strings, "min_string_bytes": min_string_bytes},
+        )
+
+    @server.tool(name="inspect_uefi_firmware", description="UEFI firmware volume inventory.")
+    def inspect_uefi_firmware(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_uefi_firmware", path, {})
+
+    @server.tool(name="extract_uefi_firmware", description="Extract UEFI firmware volumes.")
+    def extract_uefi_firmware(
+        path: str | None = None, output_directory: str | None = None
+    ) -> dict[str, Any]:
+        return _analysis(
+            session,
+            "extract_uefi_firmware",
+            path,
+            {"output_directory": output_directory},
+        )
+
+    @server.tool(name="inspect_dwarf_units", description="ELF DWARF compilation-unit headers.")
+    def inspect_dwarf_units(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_dwarf_units", path, {})
+
+    @server.tool(
+        name="audit_release_exposure", description="Audit release exposure of JS/Electron."
+    )
+    def audit_release_exposure(path: str) -> dict[str, Any]:
+        from ..application.upstream_extras import audit_release_exposure as _audit
+
+        return _application_result("audit_release_exposure", lambda: _audit(path))
+
+    @server.tool(name="inspect_deb_package", description="Debian package inventory.")
+    def inspect_deb_package(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_deb_package", path, {})
+
+    @server.tool(name="inspect_nuget_nupkg", description="NuGet package inventory.")
+    def inspect_nuget_nupkg(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_nuget_nupkg", path, {})
+
+    @server.tool(name="inspect_vsix_package", description="VS Code extension inventory.")
+    def inspect_vsix_package(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_vsix_package", path, {})
+
+    @server.tool(name="inspect_oci_image_layout", description="OCI image layout inventory.")
+    def inspect_oci_image_layout(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_oci_image_layout", path, {})
+
+    @server.tool(name="inspect_windows_shortcut", description="Windows shell link metadata.")
+    def inspect_windows_shortcut(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_windows_shortcut", path, {})
+
+    @server.tool(name="inspect_elf_dependencies", description="ELF dynamic dependencies.")
+    def inspect_elf_dependencies(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_elf_dependencies", path, {})
+
+    @server.tool(name="inspect_elf_debug_link", description="ELF debuglink and build-id.")
+    def inspect_elf_debug_link(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_elf_debug_link", path, {})
+
+    @server.tool(name="inspect_kernel_module", description="Linux kernel module modinfo.")
+    def inspect_kernel_module(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_kernel_module", path, {})
 
     @server.tool(name="inspect_gpu_code_objects", description="Static GPU code-object discovery.")
     def inspect_gpu_code_objects(path: str | None = None) -> dict[str, Any]:
@@ -2598,9 +3102,20 @@ def build_mcp_server(session: BinarySession, config: AppConfig | None = None) ->
     def export_web_scripts(url: str, output: str) -> dict[str, Any]:
         return runtime("export_web_scripts", url, {"url": url, "output": output})
 
-    @server.tool(name="recover_javascript_sources", description="Recover sources from source maps.")
-    def recover_javascript_sources(url: str, output: str) -> dict[str, Any]:
-        return runtime("recover_javascript_sources", url, {"url": url, "output": output})
+    @server.tool(
+        name="recover_javascript_sources",
+        description="Recover JavaScript sources with Wakaru or page source maps.",
+    )
+    def recover_javascript_sources(
+        output: str,
+        path: str | None = None,
+        url: str | None = None,
+    ) -> dict[str, Any]:
+        return runtime(
+            "recover_javascript_sources",
+            path or url or "javascript",
+            {"path": path, "url": url, "output": output},
+        )
 
     @server.tool(
         name="trace_web_module_imports", description="Trace module imports across scripts."

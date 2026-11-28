@@ -88,6 +88,26 @@ def trace_application_feature(path: str, feature: str) -> dict[str, Any]:
     }
 
 
+def _module_facts(path: str, module: str) -> dict[str, Any]:
+    parsed = parse_binary_target(path)
+    if not parsed.ok:
+        return {}
+    provider = JavaScriptApplicationProvider()
+    facts: dict[str, Any] = {}
+    for operation, key, field in (
+        ("inspect_javascript_dataflow", "flows", "module"),
+        ("inspect_javascript_routes", "routes", "file"),
+        ("inspect_javascript_webmcp", "candidates", "module"),
+        ("inspect_javascript_source_maps", "source_maps", "module"),
+    ):
+        result = provider.analyze(operation, parsed.value, {"limit": 1000}, None)
+        if not result.ok or not isinstance(result.value.result, dict):
+            continue
+        rows = result.value.result.get(key) or []
+        facts[key] = [row for row in rows if isinstance(row, dict) and row.get(field) == module]
+    return facts
+
+
 def trace_javascript_semantics(path: str, node: str) -> dict[str, Any]:
     graph = _graph(path)
     modules = graph.get("modules") or {}
@@ -98,18 +118,24 @@ def trace_javascript_semantics(path: str, node: str) -> dict[str, Any]:
             "status": "unknown",
             "outgoing": [],
             "incoming": [],
+            "flows": [],
+            "routes": [],
+            "candidates": [],
+            "source_maps": [],
             "limitations": ("No exact/suffix module match was observed.",),
         }
     outgoing = [edge for edge in graph.get("edges") or [] if edge.get("from") == module]
     incoming = [edge for edge in graph.get("edges") or [] if edge.get("to") == module]
+    facts = _module_facts(path, module)
     return {
         "node": module,
         "status": "observed",
         "imports": (modules.get(module) or {}).get("imports") or [],
         "outgoing": outgoing,
         "incoming": incoming,
+        **facts,
         "limitations": (
-            "Static import graph only; data flow, closure semantics and runtime behavior are not decoded.",
+            "Static import/dataflow/route/WebMCP facts only; Babel semantic graph and runtime behavior are not decoded.",
         ),
     }
 

@@ -55,6 +55,8 @@ def test_project_dashboard_http_endpoints(tmp_path: Path) -> None:
     assert created.ok
     store = created.value
     asked = store.ask("Which entry point?")
+    # Run the dashboard in-process with port=0. A subprocess or fixed port is
+    # flaky on macOS CI (startup races) and can collide with another test.
     server = create_project_server(tmp_path, port=0)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

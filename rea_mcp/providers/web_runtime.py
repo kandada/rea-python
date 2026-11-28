@@ -270,12 +270,16 @@ class WebRuntimeProvider(AnalysisProvider):
         available, reason = self._playwright_available()
         descriptors = []
         for operation in _OPERATIONS:
+            operation_available = available or (
+                operation == "recover_javascript_sources"
+                and bool(os.environ.get("REA_WAKARU_COMMAND"))
+            )
             descriptors.append(
                 CapabilityDescriptor(
                     operation=operation,
                     provider=_PROVIDER,
-                    available=available,
-                    reason=reason,
+                    available=operation_available,
+                    reason=None if operation_available else reason,
                     effects=CapabilityEffects(
                         launches_process=operation not in _CDP_OPERATIONS,
                         may_access_network=True,
@@ -320,6 +324,8 @@ class WebRuntimeProvider(AnalysisProvider):
             )
         if operation in _CDP_OPERATIONS:
             return self._cdp(operation, parameters)
+        if operation == "recover_javascript_sources" and parameters.get("path"):
+            return self._op_recover_javascript_sources(target, parameters)
         if operation in ("analyze_web_bundle", "compare_web_screenshots"):
             local_handler: (
                 Callable[[BinaryTarget, dict[str, Any]], Result[AnalysisExecution, AnalysisError]]
@@ -877,16 +883,20 @@ class WebRuntimeProvider(AnalysisProvider):
 
     def _op_recover_javascript_sources(
         self, target: BinaryTarget, parameters: dict[str, Any]
-    ) -> Any:
+    ) -> Result[AnalysisExecution, AnalysisError]:
         del target
         url = parameters.get("url")
+        path = parameters.get("path")
         output = parameters.get("output")
-        if not url or not output:
+        if not output or not (url or path):
             return err(
                 AnalysisInputError(
-                    operation="recover_javascript_sources", message="url and output are required"
+                    operation="recover_javascript_sources",
+                    message="output and one of url/path are required",
                 )
             )
+        if path:
+            return self._op_wakaru_recover(Path(str(path)), str(output), parameters)
         out_dir = Path(str(output)).expanduser()
         out_dir.mkdir(parents=True, exist_ok=True)
         playwright, browser, page = self._new_page()
@@ -924,6 +934,73 @@ class WebRuntimeProvider(AnalysisProvider):
             AnalysisExecution(
                 result={"url": url, "sources": recovered, "source_count": len(recovered)},
                 provider=self.identity(),
+            )
+        )
+
+    def _op_wakaru_recover(
+        self, source: Path, output: str, parameters: dict[str, Any]
+    ) -> Result[AnalysisExecution, AnalysisError]:
+        configured = os.environ.get("REA_WAKARU_COMMAND")
+        if not configured:
+            return err(
+                AnalysisCapabilityUnavailableError(
+                    message="REA_WAKARU_COMMAND is not configured",
+                    provider_id=self.identity().id,
+                    operation="recover_javascript_sources",
+                    reason="provider_unavailable",
+                    remediation_action=(
+                        "Install Wakaru and set REA_WAKARU_COMMAND to its executable; "
+                        "a command template may use {input} and {output}."
+                    ),
+                )
+            )
+        destination = Path(output).expanduser()
+        destination.mkdir(parents=True, exist_ok=True)
+        command = split_command(configured)
+        if any("{input}" in part or "{output}" in part for part in command):
+            argv = [
+                part.replace("{input}", str(source)).replace("{output}", str(destination))
+                for part in command
+            ]
+        else:
+            argv = [*command, str(source), str(destination)]
+        try:
+            completed = subprocess.run(
+                argv,
+                capture_output=True,
+                text=True,
+                timeout=float(parameters.get("timeout") or 300),
+            )
+        except (OSError, subprocess.TimeoutExpired) as cause:
+            return err(
+                AnalysisInputError(operation="recover_javascript_sources", message=str(cause))
+            )
+        if completed.returncode != 0:
+            return err(
+                AnalysisInputError(
+                    operation="recover_javascript_sources",
+                    message=(completed.stderr or completed.stdout)[-2000:],
+                )
+            )
+        files = sorted(destination.rglob("*.js"))
+        return ok(
+            AnalysisExecution(
+                result={
+                    "engine": "wakaru",
+                    "input": str(source),
+                    "output": str(destination),
+                    "source_count": len(files),
+                    "sources": [
+                        {
+                            "path": str(item),
+                            "relative_path": item.relative_to(destination).as_posix(),
+                            "bytes": item.stat().st_size,
+                        }
+                        for item in files[:500]
+                    ],
+                },
+                provider=self.identity(),
+                limitations=("Wakaru output is caller-supplied and not independently verified.",),
             )
         )
 

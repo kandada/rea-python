@@ -79,6 +79,7 @@ class ElfInfo:
     sections: list[ElfSection] = field(default_factory=list)
     segments: list[ElfSegment] = field(default_factory=list)
     dynamic_tags: dict[int, int] = field(default_factory=dict)
+    dynamic_entries: list[tuple[int, int]] = field(default_factory=list)
     symbol_names: list[str] = field(default_factory=list)
     symbol_truncated: bool = False
     limitations: list[str] = field(default_factory=list)
@@ -236,6 +237,7 @@ def parse_elf(data: bytes | mmap.mmap) -> ElfInfo | None:
             except struct.error:
                 break
             info.dynamic_tags[tag] = value
+            info.dynamic_entries.append((tag, value))
             if tag == 0:
                 break
 

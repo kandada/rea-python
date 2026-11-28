@@ -144,3 +144,69 @@ def test_websocket_and_document_url_sources(tmp_path: Path) -> None:
     flows = {(row["source"], row["sink"]) for row in data["flows"]}
     assert ("message", "websocket") in flows
     assert ("document-url", "navigation") in flows
+
+
+def test_single_javascript_file_and_package_json_directory(tmp_path: Path) -> None:
+    single = tmp_path / "single.js"
+    single.write_text(
+        'const value = localStorage.getItem("token");\nfetch("/api?t=" + value);\n',
+        encoding="utf-8",
+    )
+    data = _analyze(single)
+    assert data["flow_count"] >= 1
+    assert ("storage-get", "network") in {(row["source"], row["sink"]) for row in data["flows"]}
+
+    app = _app(
+        tmp_path,
+        {
+            "package.json": '{"name":"demo"}',
+            "main.js": 'const value = document.cookie;\nfetch("/api?c=" + value);\n',
+        },
+    )
+    target = _target(app)
+    assert target.format == "directory"
+    data = _analyze(app)
+    assert data["flow_count"] >= 1
+
+
+def test_javascript_provider_rejects_non_javascript_file(tmp_path: Path) -> None:
+    path = tmp_path / "notes.txt"
+    path.write_text("not javascript", encoding="utf-8")
+    result = JavaScriptApplicationProvider().analyze(
+        "inspect_javascript_dataflow", _target(path), {}, None
+    )
+    assert not result.ok
+    assert "JavaScript analysis requires" in result.error.message
+
+
+def test_target_mismatch_error_names_format(tmp_path: Path) -> None:
+    from rea_mcp.composition.factories import create_binary_session
+    from rea_mcp.config.settings import AppConfig
+
+    path = tmp_path / "notes.txt"
+    path.write_text("x", encoding="utf-8")
+    session = create_binary_session(AppConfig())
+    assert session.open(str(path)).ok
+    result = session.execute("inspect_javascript_dataflow", {})
+    assert not result.ok
+    assert "target format" in result.error.message
+    assert result.error.remediation_action
+    assert result.error.details["target_format"] == "unknown"
+
+
+def test_upstream_javascript_bridge(tmp_path: Path, monkeypatch) -> None:
+    import sys
+
+    script = tmp_path / "upstream.py"
+    script.write_text(
+        "import json\nprint(json.dumps({'bridge': True, 'module_count': 7}))\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("REA_UPSTREAM_REA_COMMAND", f"{sys.executable} {script}")
+    app = _app(tmp_path, {"main.js": "const x = 1;\n"})
+    result = JavaScriptApplicationProvider().analyze(
+        "analyze_javascript_application", _target(app), {}, None
+    )
+    assert result.ok
+    assert result.value.result["bridge"] is True
+    assert result.value.result["module_count"] == 7

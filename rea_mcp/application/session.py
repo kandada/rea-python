@@ -177,13 +177,25 @@ class BinarySession:
                 for candidate in self._providers
                 for descriptor in candidate.provider.capabilities()
             ]
+            target_format = self._target.format if self._target is not None else "none"
+            target_name = self._target.path if self._target is not None else None
             return err(
                 AnalysisCapabilityUnavailableError(
-                    message=f"No bound provider supports {operation}",
+                    message=(
+                        f"No bound provider supports {operation} for target format {target_format}"
+                    ),
                     provider_id=self._providers[0].provider_id if self._providers else "none",
                     operation=operation,
-                    reason="operation is not declared by the bound providers",
-                    details={"declared_operations": sorted(set(declared))},
+                    reason="target format is not supported by any bound provider",
+                    remediation_action=(
+                        "Open a target supported by this operation; run `rea doctor` "
+                        "or `rea providers` to inspect provider availability."
+                    ),
+                    details={
+                        "target_format": target_format,
+                        "target_name": target_name,
+                        "declared_operations": sorted(set(declared)),
+                    },
                 )
             )
         capability = active.provider.capability(operation)
@@ -410,10 +422,17 @@ class BinarySession:
         result: list[dict[str, Any]] = []
         for provider_id in self._registry.identities():
             capabilities = self._registry.capabilities_for(provider_id)
+            unavailable = {
+                descriptor.operation: descriptor.reason
+                for descriptor in capabilities
+                if not descriptor.available
+            }
             result.append(
                 {
                     "id": provider_id,
+                    "available": not unavailable,
                     "operations": [descriptor.operation for descriptor in capabilities],
+                    "unavailable_operations": unavailable,
                 }
             )
         return result

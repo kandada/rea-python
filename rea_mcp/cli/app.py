@@ -308,6 +308,118 @@ def inspect_packaged_application(
     _run("inspect_packaged_application", path, provider, {})
 
 
+@app.command("inspect-binary-hardening")
+def inspect_binary_hardening(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """PE/ELF/Mach-O mitigation flags."""
+    _run("inspect_binary_hardening", path, provider, {})
+
+
+@app.command("inspect-pe-imports")
+def inspect_pe_imports(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """PE imports and delay imports."""
+    _run("inspect_pe_imports", path, provider, {})
+
+
+@app.command("inspect-pe-load-config")
+def inspect_pe_load_config(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """PE load-config and TLS callbacks."""
+    _run("inspect_pe_load_config", path, provider, {})
+
+
+@app.command("inspect-pe-overlay")
+def inspect_pe_overlay(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """PE data appended after the last section."""
+    _run("inspect_pe_overlay", path, provider, {})
+
+
+@app.command("inspect-devicetree")
+def inspect_devicetree(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Flattened device tree nodes and properties."""
+    _run("inspect_devicetree", path, provider, {})
+
+
+@app.command("inspect-apple-ips")
+def inspect_apple_ips(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Apple IPS crash/exception report metadata."""
+    _run("inspect_apple_ips", path, provider, {})
+
+
+@app.command("inspect-deb-package")
+def inspect_deb_package(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Debian package control, payload and maintainer scripts."""
+    _run("inspect_deb_package", path, provider, {})
+
+
+@app.command("inspect-nuget-nupkg")
+def inspect_nuget_nupkg(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """NuGet package manifest, dependencies and entries."""
+    _run("inspect_nuget_nupkg", path, provider, {})
+
+
+@app.command("inspect-vsix-package")
+def inspect_vsix_package(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """VS Code extension manifest and entries."""
+    _run("inspect_vsix_package", path, provider, {})
+
+
+@app.command("inspect-oci-image-layout")
+def inspect_oci_image_layout(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """OCI image layout index and blobs."""
+    _run("inspect_oci_image_layout", path, provider, {})
+
+
+@app.command("inspect-windows-shortcut")
+def inspect_windows_shortcut(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Windows shell link target and flags."""
+    _run("inspect_windows_shortcut", path, provider, {})
+
+
+@app.command("inspect-elf-dependencies")
+def inspect_elf_dependencies(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """ELF DT_NEEDED, SONAME, RPATH and RUNPATH."""
+    _run("inspect_elf_dependencies", path, provider, {})
+
+
+@app.command("inspect-elf-debug-link")
+def inspect_elf_debug_link(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """ELF debuglink, build-id and debug sections."""
+    _run("inspect_elf_debug_link", path, provider, {})
+
+
+@app.command("inspect-kernel-module")
+def inspect_kernel_module(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Linux kernel module modinfo and version tables."""
+    _run("inspect_kernel_module", path, provider, {})
+
+
 @app.command("inspect-gpu-code-objects")
 def inspect_gpu_code_objects(
     path: str = typer.Argument(...),
@@ -2940,11 +3052,22 @@ def export_web_scripts(
 
 @app.command("recover-javascript-sources")
 def recover_javascript_sources(
-    url: str = typer.Option(..., "--url"),
     output: str = typer.Option(..., "--output"),
+    path: str | None = typer.Option(None, "--path", help="Local bundle for Wakaru recovery."),
+    url: str | None = typer.Option(None, "--url", help="Page URL for source-map recovery."),
 ) -> None:
-    """Recover sources from source maps."""
-    _run_runtime("recover_javascript_sources", url, {"url": url, "output": output})
+    """Recover sources with Wakaru or page source maps."""
+    if not path and not url:
+        fail(
+            AnalysisInputError(
+                operation="recover_javascript_sources", message="path or url required"
+            )
+        )
+    _run_runtime(
+        "recover_javascript_sources",
+        path or url or "javascript",
+        {"path": path, "url": url, "output": output},
+    )
 
 
 @app.command("trace-web-module-imports")
@@ -3313,11 +3436,11 @@ def list_architectures() -> None:
 
 
 @app.command("inspect-macho")
-def inspect_macho(path: str = typer.Argument(...)) -> None:
-    """Inspect a Mach-O image."""
-    from ..application import cli_compat
-
-    _compat(lambda: cli_compat.inspect_macho(path))
+def inspect_macho(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Mach-O/fat slices and metadata."""
+    _run("inspect_macho", path, provider, {})
 
 
 @app.command("inspect-signature")
@@ -3582,11 +3705,415 @@ def providers() -> None:
     emit_json({"providers": session.providers()})
 
 
+@app.command("discover-tools")
+def discover_tools(
+    query: str | None = typer.Option(None, "--query"),
+    toolset: str | None = typer.Option(None, "--toolset"),
+    access: str | None = typer.Option(None, "--access"),
+    offset: int = typer.Option(0, "--offset"),
+    limit: int = typer.Option(100, "--limit", min=1, max=1000),
+) -> None:
+    """Discover registered tools by query/toolset/access."""
+    from ..application.upstream_tools import discover_tools as _discover
+
+    _compat(
+        lambda: _discover(query=query, toolset=toolset, access=access, offset=offset, limit=limit)
+    )
+
+
+@app.command("inspect-analysis-settings")
+def inspect_analysis_settings() -> None:
+    """Show effective analysis/MCP settings without secrets."""
+    from ..application.upstream_tools import inspect_analysis_settings as _settings
+
+    _compat(_settings)
+
+
+@app.command("reset-investigation")
+def reset_investigation(
+    project: str | None = typer.Option(None, "--project"),
+    confirm: bool = typer.Option(False, "--confirm"),
+) -> None:
+    """Remove the persisted sidecar Evidence ledger."""
+    from ..application.upstream_tools import reset_investigation as _reset
+
+    _compat(lambda: _reset(project=project, confirm=confirm))
+
+
+@app.command("search-guidance")
+def search_guidance(
+    query: str = typer.Argument(...),
+    offset: int = typer.Option(0, "--offset"),
+    limit: int = typer.Option(10, "--limit", min=1, max=100),
+) -> None:
+    """Search bundled workflow guidance."""
+    from ..application.upstream_tools import search_guidance as _search
+
+    _compat(lambda: _search(query, offset=offset, limit=limit))
+
+
+@app.command("read-guidance-section")
+def read_guidance_section(section_id: str = typer.Argument(...)) -> None:
+    """Read one guided-workflow section."""
+    from ..application.upstream_tools import read_guidance_section as _read
+
+    _compat(lambda: _read(section_id))
+
+
+@app.command("inspect-api-contract")
+def inspect_api_contract(path: str = typer.Argument(...)) -> None:
+    """Inventory OpenAPI/Swagger or GraphQL contracts."""
+    from ..application.upstream_tools import inspect_api_contract as _inspect
+
+    _compat(lambda: _inspect(path))
+
+
+@app.command("inspect-maven-gradle-metadata")
+def inspect_maven_gradle_metadata(path: str = typer.Argument(...)) -> None:
+    """Inventory Maven POM or Gradle dependency metadata."""
+    from ..application.upstream_tools import inspect_maven_gradle_metadata as _inspect
+
+    _compat(lambda: _inspect(path))
+
+
+@app.command("inspect-playwright-trace")
+def inspect_playwright_trace(path: str = typer.Argument(...)) -> None:
+    """Inventory a Playwright trace archive."""
+    from ..application.upstream_tools import inspect_playwright_trace as _inspect
+
+    _compat(lambda: _inspect(path))
+
+
+@app.command("decompile-all")
+def decompile_all(
+    path: str = typer.Argument(...),
+    limit: int = typer.Option(20, "--limit", min=1, max=100),
+    max_bytes_per_function: int = typer.Option(64000, "--max-bytes-per-function"),
+    provider: str | None = typer.Option(None, "--provider"),
+) -> None:
+    """Decompile all discovered procedures up to a bound."""
+    from ..application.upstream_tools import decompile_all as _decompile_all
+
+    _run_session(
+        path,
+        provider,
+        lambda session: _decompile_all(
+            session,
+            limit=limit,
+            max_bytes_per_function=max_bytes_per_function,
+        ),
+    )
+
+
+@app.command("update-analysis-settings")
+def update_analysis_settings(
+    settings: str = typer.Option(..., "--json", help="JSON object of settings to write."),
+    project: str | None = typer.Option(None, "--project"),
+) -> None:
+    """Write validated analysis settings to .rea/settings.json."""
+    from ..application.upstream_tools import update_analysis_settings as _update
+
+    try:
+        updates = json.loads(settings)
+    except ValueError as cause:
+        fail(AnalysisInputError(operation="update_analysis_settings", message=str(cause)))
+    if not isinstance(updates, dict):
+        fail(AnalysisInputError(operation="update_analysis_settings", message="expected object"))
+    _compat(lambda: _update(updates, project=project))
+
+
+@app.command("inspect-pe-unwind-ranges")
+def inspect_pe_unwind_ranges(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """PE x64 exception-directory function ranges."""
+    _run("inspect_pe_unwind_ranges", path, provider, {})
+
+
+@app.command("inspect-v8-code-cache")
+def inspect_v8_code_cache(
+    path: str = typer.Argument(...),
+    max_strings: int = typer.Option(4096, "--max-strings", min=1, max=65536),
+    min_string_bytes: int = typer.Option(4, "--min-string-bytes", min=4, max=256),
+    provider: str | None = typer.Option(None, "--provider"),
+) -> None:
+    """Inspect a V8 code-cache container."""
+    _run(
+        "inspect_v8_code_cache",
+        path,
+        provider,
+        {"max_strings": max_strings, "min_string_bytes": min_string_bytes},
+    )
+
+
+@app.command("inspect-uefi-firmware")
+def inspect_uefi_firmware(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Inventory UEFI firmware volumes."""
+    _run("inspect_uefi_firmware", path, provider, {})
+
+
+@app.command("extract-uefi-firmware")
+def extract_uefi_firmware(
+    path: str = typer.Argument(...),
+    output: str = typer.Option(..., "--output"),
+    provider: str | None = typer.Option(None, "--provider"),
+) -> None:
+    """Extract complete UEFI firmware volumes."""
+    _run("extract_uefi_firmware", path, provider, {"output_directory": output})
+
+
+@app.command("inspect-dwarf-units")
+def inspect_dwarf_units(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Inspect ELF DWARF compilation-unit headers."""
+    _run("inspect_dwarf_units", path, provider, {})
+
+
+@app.command("audit-release-exposure")
+def audit_release_exposure(path: str = typer.Argument(...)) -> None:
+    """Audit JS/Electron sources for release exposure."""
+    from ..application.upstream_extras import audit_release_exposure as _audit
+
+    _compat(lambda: _audit(path))
+
+
+@app.command("inspect-elf-unwind-ranges")
+def inspect_elf_unwind_ranges(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """ELF unwind table record inventory."""
+    _run("inspect_elf_unwind_ranges", path, provider, {})
+
+
+@app.command("inspect-uefi-nvram")
+def inspect_uefi_nvram(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Static UEFI NVRAM candidate inventory."""
+    _run("inspect_uefi_nvram", path, provider, {})
+
+
+@app.command("inspect-ntfs-journal")
+def inspect_ntfs_journal(
+    mft_path: str = typer.Argument(..., help="Offline $MFT acquisition."),
+    journal_path: str = typer.Argument(..., help="Offline $UsnJrnl:$J acquisition."),
+    start_file_offset: int = typer.Option(0, "--start-file-offset"),
+    max_rows: int = typer.Option(100, "--max-rows", min=1, max=10000),
+    provider: str | None = typer.Option(None, "--provider"),
+) -> None:
+    """Correlate offline NTFS $MFT and $UsnJrnl:$J acquisitions."""
+    _run(
+        "inspect_ntfs_journal",
+        mft_path,
+        provider,
+        {
+            "journal_path": journal_path,
+            "start_file_offset": start_file_offset,
+            "max_rows": max_rows,
+        },
+    )
+
+
+@app.command("start-build-computer")
+def start_build_computer(
+    project: str | None = typer.Option(None, "--project"),
+    workspace: str | None = typer.Option(None, "--workspace"),
+    name: str = typer.Option("build", "--name"),
+) -> None:
+    """Start a local bounded build computer."""
+    from ..application.build_computer import start_build_computer as _start
+
+    _compat(lambda: _start(project=project, workspace=workspace, name=name))
+
+
+@app.command("close-build-computer")
+def close_build_computer(project: str | None = typer.Option(None, "--project")) -> None:
+    """Close the build computer and stop active capture."""
+    from ..application.build_computer import close_build_computer as _close
+
+    _compat(lambda: _close(project=project))
+
+
+@app.command("act-on-build-computer")
+def act_on_build_computer(
+    action: str = typer.Argument(...),
+    arguments: str = typer.Option("{}", "--arguments", help="JSON object."),
+    project: str | None = typer.Option(None, "--project"),
+    allow_execute: bool = typer.Option(False, "--allow-execute"),
+) -> None:
+    """Perform one bounded build-computer action."""
+    from ..application.build_computer import act_on_build_computer as _act
+
+    try:
+        parsed = json.loads(arguments)
+    except ValueError as cause:
+        fail(AnalysisInputError(operation=action, message=str(cause)))
+    if not isinstance(parsed, dict):
+        fail(AnalysisInputError(operation=action, message="arguments must be an object"))
+    _compat(lambda: _act(action, parsed, project=project, allow_execute=allow_execute))
+
+
+@app.command("check-build-task")
+def check_build_task(
+    task: str = typer.Option(..., "--task", help="JSON task definition."),
+    project: str | None = typer.Option(None, "--project"),
+) -> None:
+    """Run declarative build-task checks."""
+    from ..application.build_computer import check_build_task as _check
+
+    try:
+        parsed = json.loads(task)
+    except ValueError as cause:
+        fail(AnalysisInputError(operation="check_build_task", message=str(cause)))
+    if not isinstance(parsed, dict):
+        fail(AnalysisInputError(operation="check_build_task", message="task must be an object"))
+    _compat(lambda: _check(parsed, project=project))
+
+
+@app.command("measure-build-task")
+def measure_build_task(
+    project: str | None = typer.Option(None, "--project"),
+    path: str | None = typer.Option(None, "--path"),
+) -> None:
+    """Measure build workspace files and elapsed time."""
+    from ..application.build_computer import measure_build_task as _measure
+
+    _compat(lambda: _measure(project=project, path=path))
+
+
+@app.command("record-build-consent")
+def record_build_consent(
+    kind: str = typer.Argument(...),
+    value: str = typer.Argument(...),
+    project: str | None = typer.Option(None, "--project"),
+    note: str = typer.Option("", "--note"),
+) -> None:
+    """Record build-computer consent."""
+    from ..application.build_computer import record_build_consent as _record
+
+    _compat(lambda: _record(kind, value, project=project, note=note))
+
+
+@app.command("export-build-environment")
+def export_build_environment(project: str | None = typer.Option(None, "--project")) -> None:
+    """Export build-computer environment variables."""
+    from ..application.build_computer import export_build_environment as _export
+
+    _compat(lambda: _export(project=project))
+
+
+@app.command("mark-build-checkpoint")
+def mark_build_checkpoint(
+    name: str = typer.Argument(...),
+    project: str | None = typer.Option(None, "--project"),
+    note: str = typer.Option("", "--note"),
+) -> None:
+    """Record a build checkpoint."""
+    from ..application.build_computer import mark_build_checkpoint as _mark
+
+    _compat(lambda: _mark(name, project=project, note=note))
+
+
+@app.command("start-build-capture")
+def start_build_capture(
+    command: list[str] = typer.Option(..., "--command"),
+    project: str | None = typer.Option(None, "--project"),
+    timeout: float = typer.Option(300.0, "--timeout"),
+    allow_execute: bool = typer.Option(False, "--allow-execute"),
+) -> None:
+    """Start a captured build command."""
+    from ..application.build_computer import start_build_capture as _start
+
+    _compat(
+        lambda: _start(list(command), project=project, timeout=timeout, allow_execute=allow_execute)
+    )
+
+
+@app.command("stop-build-capture")
+def stop_build_capture(project: str | None = typer.Option(None, "--project")) -> None:
+    """Stop a build capture and return output tails."""
+    from ..application.build_computer import stop_build_capture as _stop
+
+    _compat(lambda: _stop(project=project))
+
+
+@app.command("guided-workflows")
+def guided_workflows() -> None:
+    """List guided investigation workflows."""
+    from ..application.upstream_extras import guided_workflows as _workflows
+
+    _compat(_workflows)
+
+
+@app.command("compare-static-and-observed-endpoints")
+def compare_static_and_observed_endpoints(
+    static: str = typer.Argument(...), observed: str = typer.Argument(...)
+) -> None:
+    """Compare static and observed endpoint inventories."""
+    from ..application.upstream_extras import compare_static_and_observed_endpoints as _compare
+
+    _compat(lambda: _compare(static, observed))
+
+
+@app.command("inspect-kernel-build-config")
+def inspect_kernel_build_config(path: str = typer.Argument(...)) -> None:
+    """Inventory CONFIG_* kernel build settings."""
+    from ..application.upstream_extras import inspect_kernel_build_config as _inspect
+
+    _compat(lambda: _inspect(path))
+
+
+@app.command("inspect-android-jni-bindings")
+def inspect_android_jni_bindings(path: str = typer.Argument(...)) -> None:
+    """Inventory Java_* JNI exports in APK native libraries."""
+    from ..application.upstream_extras import inspect_android_jni_bindings as _inspect
+
+    _compat(lambda: _inspect(path))
+
+
+@app.command("inspect-native-initializers")
+def inspect_native_initializers(path: str = typer.Argument(...)) -> None:
+    """Inspect ELF/Mach-O initializer sections."""
+    from ..application.upstream_extras import inspect_native_initializers as _inspect
+
+    _compat(lambda: _inspect(path))
+
+
+@app.command("open-bundle-resources")
+def open_bundle_resources(path: str = typer.Argument(...)) -> None:
+    """List files in an exported environment bundle."""
+    from ..application.upstream_extras import open_bundle_resources as _open
+
+    _compat(lambda: _open(path))
+
+
 @app.command("capabilities")
 def capabilities() -> None:
-    """Alias for providers, including the declared operation set."""
+    """List declared operations and provider availability."""
     session, _config = _session()
-    emit_json({"providers": session.providers(), "operations": _declared_operations(session)})
+    providers = session.providers()
+    available = {
+        operation
+        for provider in providers
+        if provider["available"]
+        for operation in provider["operations"]
+    }
+    unavailable = {
+        operation: reason
+        for provider in providers
+        for operation, reason in provider["unavailable_operations"].items()
+    }
+    emit_json(
+        {
+            "providers": providers,
+            "operations": _declared_operations(session),
+            "available_operations": sorted(available),
+            "unavailable_operations": unavailable,
+        }
+    )
 
 
 @app.command("inspect-analysis-view")

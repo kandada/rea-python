@@ -9,6 +9,7 @@ bounded, regex-based extractor is used; this is structural, not a full parser.
 from __future__ import annotations
 
 import json
+import os
 import posixpath
 import re
 import struct
@@ -19,6 +20,8 @@ from ..domain.analysis_error import AnalysisError, AnalysisInputError
 from ..domain.analysis_profile import AnalysisProfile, ProviderIdentity
 from ..domain.binary_target import BinaryTarget
 from ..domain.result import Result, err, ok
+from ..process.argv import split_command
+from ..process.supervision import run_owned_process
 from .base import AnalysisExecution, AnalysisProvider, CapabilityDescriptor, CapabilityEffects
 from .paging import page_sequence
 from .registry import TargetSupport
@@ -84,10 +87,15 @@ class JavaScriptApplicationProvider(AnalysisProvider):
         )
 
     def supports(self, target: BinaryTarget) -> TargetSupport:
+        path = Path(target.path)
         if target.format in ("asar", "directory") or target.kind == "directory":
             return TargetSupport("supported")
+        if path.suffix.lower() in _JS_SUFFIXES:
+            return TargetSupport("supported")
         return TargetSupport(
-            "unsupported", reason="not a JS app directory or ASAR", code="target_format_unsupported"
+            "unsupported",
+            reason="not a JS source file, app directory, or ASAR archive",
+            code="target_format_unsupported",
         )
 
     def analyze(
@@ -111,13 +119,32 @@ class JavaScriptApplicationProvider(AnalysisProvider):
                 )
             )
         path = Path(target.path)
+        if operation == "analyze_javascript_application":
+            bridged = _upstream_analysis(path)
+            if bridged is not None:
+                return bridged
         asar_integrity: dict[str, Any] | None = None
         try:
-            if target.format == "asar" or path.suffix == ".asar":
+            if target.format == "asar" or path.suffix.lower() == ".asar":
                 sources, asar_integrity = _read_asar_sources(path)
-            else:
+                source_root = path.parent
+            elif path.is_dir():
                 sources = _read_directory_sources(path)
-        except OSError as cause:
+                source_root = path
+            elif path.suffix.lower() in _JS_SUFFIXES:
+                sources = {path.name: _read_text(path)}
+                source_root = path.parent
+            else:
+                return err(
+                    AnalysisInputError(
+                        operation=operation,
+                        message=(
+                            "JavaScript analysis requires a .js/.mjs/.cjs/.jsx/.ts/.tsx "
+                            "file, an application directory, or an .asar archive"
+                        ),
+                    )
+                )
+        except (OSError, ValueError) as cause:
             return err(AnalysisInputError(operation=operation, message=str(cause)))
 
         if operation == "inspect_javascript_webmcp":
@@ -145,7 +172,7 @@ class JavaScriptApplicationProvider(AnalysisProvider):
         if operation == "inspect_javascript_source_maps":
             return ok(
                 AnalysisExecution(
-                    result=_source_maps(path, sources, parameters),
+                    result=_source_maps(source_root, sources, parameters),
                     provider=self.identity(),
                     limitations=(
                         "Source maps are inventoried, not decoded into original source positions.",
@@ -219,6 +246,48 @@ class JavaScriptApplicationProvider(AnalysisProvider):
                 limitations=("Graph edges are specifier strings, not resolved module identities.",),
             )
         )
+
+
+def _upstream_analysis(path: Path) -> Result[AnalysisExecution, AnalysisError] | None:
+    configured = os.environ.get("REA_UPSTREAM_REA_COMMAND") or os.environ.get(
+        "REA_UPSTREAM_JS_COMMAND"
+    )
+    if not configured:
+        return None
+    command = split_command(configured)
+    if not command:
+        return None
+    result = run_owned_process(
+        [*command, "analyze-javascript-application", str(path), "--json"],
+        timeout=300,
+        operation="analyze_javascript_application",
+        max_output_bytes=16 * 1024 * 1024,
+    )
+    if not result.ok:
+        return err(result.error)
+    try:
+        payload = json.loads(result.value.stdout)
+    except ValueError as cause:
+        return err(
+            AnalysisInputError(
+                operation="analyze_javascript_application",
+                message=f"upstream JavaScript bridge returned invalid JSON: {cause}",
+            )
+        )
+    normalized = (
+        payload.get("normalized_result")
+        if isinstance(payload, dict) and "normalized_result" in payload
+        else payload
+    )
+    return ok(
+        AnalysisExecution(
+            result=normalized,
+            provider=_PROVIDER,
+            limitations=(
+                "JavaScript graph delegated to an explicitly configured upstream REA command.",
+            ),
+        )
+    )
 
 
 def _read_directory_sources(root: Path) -> dict[str, str]:

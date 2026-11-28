@@ -481,3 +481,33 @@ def test_cdp_unavailable_endpoint_reports_capability_error(plain_file: Path) -> 
     )
     assert not result.ok
     assert "no CDP endpoint" in result.error.message
+
+
+def test_wakaru_recovery_adapter(tmp_path: Path, monkeypatch) -> None:
+    import sys
+
+    from rea_mcp.providers.web_runtime import WebRuntimeProvider
+
+    script = tmp_path / "wakaru.py"
+    script.write_text(
+        "import pathlib, sys\n"
+        "out = pathlib.Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)\n"
+        "(out / 'module.js').write_text('export const x = 1;')\n",
+        encoding="utf-8",
+    )
+    source = tmp_path / "bundle.js"
+    source.write_text("var x=1", encoding="utf-8")
+    monkeypatch.setenv("REA_WAKARU_COMMAND", f"{sys.executable} {script} {{input}} {{output}}")
+    from rea_mcp.domain.binary_target import parse_binary_target
+
+    target = parse_binary_target(source)
+    assert target.ok
+    result = WebRuntimeProvider().analyze(
+        "recover_javascript_sources",
+        target.value,
+        {"path": str(source), "output": str(tmp_path / "out")},
+        None,
+    )
+    assert result.ok, result
+    assert result.value.result["engine"] == "wakaru"
+    assert result.value.result["source_count"] == 1

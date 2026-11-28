@@ -6,6 +6,52 @@ import sys
 
 _GLOBAL_FLAGS = {"--token-count", "--version"}
 _GLOBAL_VALUES = {"--output-budget", "--filter-output", "--output-dir"}
+_SETTING_ENV = {
+    "analysis_provider": "REA_ANALYSIS_PROVIDER",
+    "log_level": "REA_LOG_LEVEL",
+    "mcp_max_response_bytes": "REA_MCP_MAX_RESPONSE_BYTES",
+    "mcp_compact_budget_bytes": "REA_MCP_COMPACT_BUDGET_BYTES",
+    "mcp_client": "REA_MCP_CLIENT",
+    "input_schema_profile": "REA_MCP_INPUT_SCHEMA_PROFILE",
+    "output_schema_profile": "REA_MCP_OUTPUT_SCHEMA_PROFILE",
+    "mcp_toolset": "REA_MCP_TOOLSET",
+    "mcp_available_only": "REA_MCP_AVAILABLE_ONLY",
+    "mcp_clean_room": "REA_MCP_CLEAN_ROOM",
+}
+
+
+def apply_settings_file(start: str | None = None) -> str | None:
+    """Load nearest .rea/settings.json as environment defaults.
+
+    Explicit environment variables always win. The file is advisory local
+    settings, never a source of credentials.
+    """
+
+    import json
+    import os
+    from pathlib import Path
+
+    from ..application.evidence_store import nearest_project
+
+    root = nearest_project(Path(start or ".").expanduser()) or Path.cwd()
+    path = root / ".rea" / "settings.json"
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    for key, value in payload.items():
+        env_name = _SETTING_ENV.get(str(key))
+        if env_name is None or env_name in os.environ:
+            continue
+        if isinstance(value, bool):
+            os.environ[env_name] = "true" if value else "false"
+        elif isinstance(value, (str, int)):
+            os.environ[env_name] = str(value)
+    return str(path)
 
 
 def normalize_global_options(argv: list[str]) -> list[str]:
@@ -13,6 +59,8 @@ def normalize_global_options(argv: list[str]) -> list[str]:
 
     Click/Typer only accepts group options before the command. Keeping this in
     one place avoids duplicating ``--output-budget`` on hundreds of commands.
+    Do not solve this by adding options to every subcommand: that breaks
+    compatibility whenever Typer changes its parameter classes.
     """
 
     global_parts: list[str] = []
@@ -52,6 +100,7 @@ def cli_main() -> None:
 
     from ..cli.app import app
 
+    apply_settings_file()
     sys.argv = [sys.argv[0], *normalize_global_options(sys.argv[1:])]
 
     try:

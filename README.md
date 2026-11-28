@@ -32,7 +32,7 @@ You must legally obtain and be authorized to use commercial tools, including IDA
 
 rea-python is a provider-neutral reverse-engineering engine that returns traceable, evidence-carrying, reusable results, exposed through a shared CLI and MCP (Model Context Protocol) server. Its design follows the ideas behind [morluto/rea](https://github.com/morluto/rea), including the Evidence model: every result carries its identity, confidence, authority, limitations, and unresolved unknowns, so an AI agent (or a person) can reason honestly instead of trusting a bare answer.
 
-> Status: **alpha (0.1.61)** — the original 169 upstream MCP tool names and 153 CLI commands, plus compatibility/extras (292 MCP tools, 325 CLI commands) with built-in static providers, the Evidence model, snapshot caching, deep-engine adapters, workflow/evidence tools, and gated runtime observation.
+> Status: **alpha (0.1.76)** — the original 169 upstream MCP tool names and 153 CLI commands, plus compatibility/extras (354 MCP tools, 374 CLI commands) with built-in static providers, the Evidence model, snapshot caching, deep-engine adapters, workflow/evidence tools, and gated runtime observation.
 
 ## Upstream sync
 
@@ -192,7 +192,7 @@ project/
 Website checks compare the original and the build at 1440/768/390 px using screenshots,
 layout, text and structure. Build checks support npm, Cargo, Python and static sites.
 `game-self-test` and runtime checks are framework-level placeholders until their external
-engines or OS APIs are available. Java archive/class inventory is implemented (including optional nested JAR counts and multi-release listing); Java
+engines or OS APIs are available. JavaScript static analysis accepts a JS source file, an application directory (including package.json), or an .asar archive. Java archive/class inventory is implemented (including optional nested JAR counts and multi-release listing); Java
 decompilation uses optional Vineflower.
 
 Builders are caller-supplied: `REA_CRAFT_BUILDER` or `REA_CRAFT_BUILDER_COMMAND` (for example
