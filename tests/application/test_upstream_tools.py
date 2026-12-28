@@ -146,3 +146,47 @@ def test_update_analysis_settings_and_decompile_all(tmp_path: Path) -> None:
     result = decompile_all(Session(), limit=2)
     assert result["function_count"] == 2
     assert result["functions"][0]["pseudocode"] == "return;"
+
+
+def test_search_define_and_sample_process(tmp_path: Path) -> None:
+    import os
+
+    from rea_mcp.application.upstream_tools import (
+        define_native_data_types,
+        sample_windows_process,
+        search_instructions,
+    )
+
+    asm = tmp_path / "disasm.txt"
+    asm.write_text("0x1000: mrs r0, control\n0x1004: mov r0, r1\n", encoding="utf-8")
+    found = search_instructions(str(asm), "mrs")
+    assert found["count"] == 1
+
+    defined = define_native_data_types(
+        [{"name": "Demo", "kind": "struct", "members": [{"name": "x", "type": "int"}]}],
+        project=str(tmp_path),
+    )
+    assert defined["defined_count"] == 1
+    assert (tmp_path / ".rea/native-data-types.json").is_file()
+
+    try:
+        sampled = sample_windows_process(os.getpid(), duration=0.05, interval=0.01)
+    except Exception as cause:
+        assert "psutil" in str(cause)
+    else:
+        assert sampled["pid"] == os.getpid()
+        assert sampled["samples"]
+
+
+def test_search_instructions_and_definition_errors(tmp_path: Path) -> None:
+    from rea_mcp.application.upstream_tools import (
+        define_native_data_types,
+        search_instructions,
+    )
+
+    with pytest.raises(AnalysisInputError):
+        search_instructions(str(tmp_path / "missing.txt"), "x")
+    with pytest.raises(AnalysisInputError):
+        define_native_data_types([], project=str(tmp_path))
+    with pytest.raises(AnalysisInputError):
+        define_native_data_types([{"name": "x"}], project=str(tmp_path))

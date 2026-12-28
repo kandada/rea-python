@@ -105,6 +105,14 @@ def _guard_analysis_result(value: dict[str, Any]) -> dict[str, Any]:
         "evidence_reference": (
             {"kind": "retained-evidence", "evidence_id": evidence_id} if evidence_id else None
         ),
+        "delivery": {
+            "kind": "retained-summary",
+            "next": (
+                {"kind": "retained-evidence", "evidence_id": evidence_id} if evidence_id else None
+            ),
+            "budget_bytes": budget,
+            "result_bytes": size,
+        },
         "summary": summarize_record(value),
         "hint": "Open the full Evidence with evidence-export or inspect-analysis-view.",
     }
@@ -769,6 +777,158 @@ def build_mcp_server(session: BinarySession, config: AppConfig | None = None) ->
             ),
         )
 
+    @server.tool(name="cluster-artifacts", description="Upstream 7.x static reader.")
+    def cluster_artifacts(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "cluster_artifacts", path, {})
+
+    @server.tool(name="derive-byte-signature", description="Upstream 7.x static reader.")
+    def derive_byte_signature(
+        path: str | None = None, offset: int = 0, length: int = 32
+    ) -> dict[str, Any]:
+        return _analysis(
+            session, "derive_byte_signature", path, {"offset": offset, "length": length}
+        )
+
+    @server.tool(name="inspect-yara-matches", description="Upstream 7.x static reader.")
+    def inspect_yara_matches(
+        path: str | None = None, rule_path: str | None = None
+    ) -> dict[str, Any]:
+        return _analysis(session, "inspect_yara_matches", path, {"rule_path": rule_path})
+
+    @server.tool(name="inspect-macho-function-starts", description="Upstream 7.x static reader.")
+    def inspect_macho_function_starts(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_macho_function_starts", path, {})
+
+    @server.tool(name="recover-protobuf-descriptors", description="Upstream 7.x static reader.")
+    def recover_protobuf_descriptors(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "recover_protobuf_descriptors", path, {})
+
+    @server.tool(name="inventory-managed-features", description="Upstream 7.x static reader.")
+    def inventory_managed_features(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inventory_managed_features", path, {})
+
+    @server.tool(name="inspect-provisioning-profile", description="Upstream 7.x static reader.")
+    def inspect_provisioning_profile(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_provisioning_profile", path, {})
+
+    @server.tool(name="inspect-delphi-map", description="Upstream 7.x static reader.")
+    def inspect_delphi_map(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_delphi_map", path, {})
+
+    @server.tool(name="inspect-esp-nvs", description="Upstream 7.x static reader.")
+    def inspect_esp_nvs(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_esp_nvs", path, {})
+
+    @server.tool(name="decode-solidity-abi-payload", description="Upstream 7.x static reader.")
+    def decode_solidity_abi_payload(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "decode_solidity_abi_payload", path, {})
+
+    @server.tool(name="map-solidity-source", description="Upstream 7.x static reader.")
+    def map_solidity_source(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "map_solidity_source", path, {})
+
+    @server.tool(name="verify-solidity-metadata", description="Upstream 7.x static reader.")
+    def verify_solidity_metadata(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "verify_solidity_metadata", path, {})
+
+    @server.tool(name="inspect-baml", description="Upstream 7.x static reader.")
+    def inspect_baml(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_baml", path, {})
+
+    @server.tool(name="inspect-labview-artifact", description="Upstream 7.x static reader.")
+    def inspect_labview_artifact(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_labview_artifact", path, {})
+
+    @server.tool(name="inspect-evtx-archive", description="Upstream 7.x static reader.")
+    def inspect_evtx_archive(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_evtx_archive", path, {})
+
+    @server.tool(name="inspect-windows-minidump", description="Upstream 7.x static reader.")
+    def inspect_windows_minidump(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_windows_minidump", path, {})
+
+    @server.tool(name="inspect-nettrace", description="Upstream 7.x static reader.")
+    def inspect_nettrace(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_nettrace", path, {})
+
+    @server.tool(name="inspect-firmware-mmio", description="Upstream 7.x static reader.")
+    def inspect_firmware_mmio(
+        path: str | None = None, min_address: int = 0x40000000, max_address: int = 0x60000000
+    ) -> dict[str, Any]:
+        return _analysis(
+            session,
+            "inspect_firmware_mmio",
+            path,
+            {"min_address": min_address, "max_address": max_address},
+        )
+
+    @server.tool(
+        name="inspect-procedure-hardware-instructions", description="Upstream 7.x static reader."
+    )
+    def inspect_procedure_hardware_instructions(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_procedure_hardware_instructions", path, {})
+
+    @server.tool(name="inspect_file_strings", description="List printable strings in a file.")
+    def inspect_file_strings(
+        path: str | None = None, min_length: int = 4, limit: int = 200
+    ) -> dict[str, Any]:
+        return _analysis(
+            session,
+            "inspect_file_strings",
+            path,
+            {"min_length": min_length, "limit": limit},
+        )
+
+    @server.tool(name="identify_native_toolchain", description="Identify native toolchain hints.")
+    def identify_native_toolchain(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "identify_native_toolchain", path, {})
+
+    @server.tool(name="inspect_cargo_manifest", description="Inspect Cargo manifest metadata.")
+    def inspect_cargo_manifest(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_cargo_manifest", path, {})
+
+    @server.tool(name="inspect_python_wheel", description="Inspect a Python wheel.")
+    def inspect_python_wheel(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_python_wheel", path, {})
+
+    @server.tool(name="inspect_uniffi_library", description="Inventory UniFFI export candidates.")
+    def inspect_uniffi_library(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_uniffi_library", path, {})
+
+    @server.tool(
+        name="inspect_firmware_architecture_candidates",
+        description="Rank firmware architecture candidates.",
+    )
+    def inspect_firmware_architecture_candidates(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_firmware_architecture_candidates", path, {})
+
+    @server.tool(
+        name="inspect_firmware_vector_table", description="Inspect firmware vector tables."
+    )
+    def inspect_firmware_vector_table(
+        path: str | None = None, endian: str = "little", entries: int = 64
+    ) -> dict[str, Any]:
+        return _analysis(
+            session,
+            "inspect_firmware_vector_table",
+            path,
+            {"endian": endian, "entries": entries},
+        )
+
+    @server.tool(name="inspect_jvm_members", description="List JVM class members.")
+    def inspect_jvm_members(
+        path: str | None = None, class_name: str | None = None
+    ) -> dict[str, Any]:
+        return _analysis(session, "inspect_jvm_members", path, {"class_name": class_name})
+
+    @server.tool(name="inspect_jvm_decompiler", description="Report JVM decompiler backends.")
+    def inspect_jvm_decompiler(path: str | None = None) -> dict[str, Any]:
+        return _analysis(session, "inspect_jvm_decompiler", path, {})
+
+    @server.tool(name="decompile_jvm_artifact", description="Decompile a JVM class or archive.")
+    def decompile_jvm_artifact(path: str | None = None, decompiler: str = "auto") -> dict[str, Any]:
+        return _analysis(session, "decompile_jvm_artifact", path, {"decompiler": decompiler})
+
     @server.tool(name="inspect_elf_unwind_ranges", description="ELF unwind table inventory.")
     def inspect_elf_unwind_ranges(path: str | None = None) -> dict[str, Any]:
         return _analysis(session, "inspect_elf_unwind_ranges", path, {})
@@ -960,6 +1120,33 @@ def build_mcp_server(session: BinarySession, config: AppConfig | None = None) ->
             lambda: _discover(
                 query=query, toolset=toolset, access=access, offset=offset, limit=limit
             ),
+        )
+
+    @server.tool(name="search_instructions", description="Search disassembly text.")
+    def search_instructions(path: str, query: str, limit: int = 100) -> dict[str, Any]:
+        from ..application.upstream_tools import search_instructions as _search
+
+        return _application_result("search_instructions", lambda: _search(path, query, limit=limit))
+
+    @server.tool(name="define_native_data_types", description="Store native data types.")
+    def define_native_data_types(
+        definitions: list[dict[str, Any]], project: str | None = None
+    ) -> dict[str, Any]:
+        from ..application.upstream_tools import define_native_data_types as _define
+
+        return _application_result(
+            "define_native_data_types", lambda: _define(definitions, project=project)
+        )
+
+    @server.tool(name="sample_windows_process", description="Sample process resources.")
+    def sample_windows_process(
+        pid: int, duration: float = 1.0, interval: float = 0.2
+    ) -> dict[str, Any]:
+        from ..application.upstream_tools import sample_windows_process as _sample
+
+        return _application_result(
+            "sample_windows_process",
+            lambda: _sample(pid, duration=duration, interval=interval),
         )
 
     @server.tool(name="inspect_analysis_settings", description="Show effective analysis settings.")

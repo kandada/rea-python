@@ -35,6 +35,8 @@ class AnalysisError(Exception):
             "error": {
                 "code": _CODE_FOR_TAG.get(self.tag, self.tag),
                 "tag": self.tag,
+                "failure_kind": _FAILURE_FOR_TAG.get(self.tag, "unknown"),
+                "retry_class": _RETRY_FOR_TAG.get(self.tag, "none"),
                 "message": self.message,
                 **(
                     {"remediation_action": self.remediation_action}
@@ -168,6 +170,28 @@ _CODE_FOR_TAG: dict[str, str] = {
     "EvidenceIntegrityError": "EVIDENCE_INTEGRITY",
     "UnknownRegistryError": "UNKNOWN_REGISTRY_ERROR",
     "ArtifactChangedError": "ARTIFACT_CHANGED",
+}
+
+
+_FAILURE_FOR_TAG: dict[str, str] = {
+    "AnalysisInputError": "invalid_request",
+    "AnalysisCapabilityUnavailableError": "provider_unavailable",
+    "AnalysisCancelledError": "cancelled",
+    "AnalysisOutputError": "output_error",
+    "ProviderAdapterError": "host_io_failed",
+    "ProviderCleanupError": "cleanup_incomplete",
+    "ProviderSelectionError": "provider_unavailable",
+    "NoBinaryOpenError": "target_unavailable",
+    "AnalysisResourceConstraintError": "limit",
+    "EvidenceIntegrityError": "integrity_failed",
+    "UnknownRegistryError": "unknown",
+    "ArtifactChangedError": "artifact_changed",
+}
+_RETRY_FOR_TAG: dict[str, str] = {
+    "AnalysisCancelledError": "retry",
+    "ProviderAdapterError": "retry",
+    "ProviderCleanupError": "retry",
+    "ArtifactChangedError": "backoff",
 }
 
 

@@ -1796,6 +1796,47 @@ TOOL_CONTRACTS: tuple[ToolContract, ...] = (
     _analysis_contract("inspect_devicetree", "Flattened device tree nodes.", AnalysisInput),
     _analysis_contract("inspect_apple_ips", "Apple IPS crash report metadata.", AnalysisInput),
     _analysis_contract("inspect_il2cpp_metadata", "Unity IL2CPP metadata tables.", AnalysisInput),
+    _analysis_contract("cluster_artifacts", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract("derive_byte_signature", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract("inspect_yara_matches", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract(
+        "inspect_macho_function_starts", "Upstream 7.x static reader.", AnalysisInput
+    ),
+    _analysis_contract(
+        "recover_protobuf_descriptors", "Upstream 7.x static reader.", AnalysisInput
+    ),
+    _analysis_contract("inventory_managed_features", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract(
+        "inspect_provisioning_profile", "Upstream 7.x static reader.", AnalysisInput
+    ),
+    _analysis_contract("inspect_delphi_map", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract("inspect_esp_nvs", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract("decode_solidity_abi_payload", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract("map_solidity_source", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract("verify_solidity_metadata", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract("inspect_baml", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract("inspect_labview_artifact", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract("inspect_evtx_archive", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract("inspect_windows_minidump", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract("inspect_nettrace", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract("inspect_firmware_mmio", "Upstream 7.x static reader.", AnalysisInput),
+    _analysis_contract(
+        "inspect_procedure_hardware_instructions", "Upstream 7.x static reader.", AnalysisInput
+    ),
+    _analysis_contract("inspect_file_strings", "Printable file strings.", AnalysisInput),
+    _analysis_contract("identify_native_toolchain", "Native toolchain hints.", AnalysisInput),
+    _analysis_contract("inspect_cargo_manifest", "Cargo manifest metadata.", AnalysisInput),
+    _analysis_contract("inspect_python_wheel", "Python wheel inventory.", AnalysisInput),
+    _analysis_contract("inspect_uniffi_library", "UniFFI export candidates.", AnalysisInput),
+    _analysis_contract(
+        "inspect_firmware_architecture_candidates",
+        "Firmware architecture candidates.",
+        AnalysisInput,
+    ),
+    _analysis_contract("inspect_firmware_vector_table", "Firmware vector tables.", AnalysisInput),
+    _analysis_contract("inspect_jvm_members", "JVM class members.", AnalysisInput),
+    _analysis_contract("inspect_jvm_decompiler", "JVM decompiler backends.", AnalysisInput),
+    _analysis_contract("decompile_jvm_artifact", "Decompile JVM artifact.", AnalysisInput),
     _analysis_contract("inspect_elf_unwind_ranges", "ELF unwind table inventory.", AnalysisInput),
     _analysis_contract("inspect_uefi_nvram", "UEFI NVRAM candidate inventory.", AnalysisInput),
     _analysis_contract(

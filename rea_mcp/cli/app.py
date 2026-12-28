@@ -3721,6 +3721,47 @@ def discover_tools(
     )
 
 
+@app.command("search-instructions")
+def search_instructions(
+    path: str = typer.Argument(...),
+    query: str = typer.Option(..., "--query"),
+    limit: int = typer.Option(100, "--limit", min=1, max=10000),
+) -> None:
+    """Search a disassembly text file for an instruction/operand."""
+    from ..application.upstream_tools import search_instructions as _search
+
+    _compat(lambda: _search(path, query, limit=limit))
+
+
+@app.command("define-native-data-types")
+def define_native_data_types(
+    definitions: str = typer.Option(..., "--json", help="JSON list of types."),
+    project: str | None = typer.Option(None, "--project"),
+) -> None:
+    """Store validated native data-type definitions."""
+    from ..application.upstream_tools import define_native_data_types as _define
+
+    try:
+        parsed = json.loads(definitions)
+    except ValueError as cause:
+        fail(AnalysisInputError(operation="define_native_data_types", message=str(cause)))
+    if not isinstance(parsed, list):
+        fail(AnalysisInputError(operation="define_native_data_types", message="expected list"))
+    _compat(lambda: _define(parsed, project=project))
+
+
+@app.command("sample-windows-process")
+def sample_windows_process(
+    pid: int = typer.Option(..., "--pid"),
+    duration: float = typer.Option(1.0, "--duration"),
+    interval: float = typer.Option(0.2, "--interval"),
+) -> None:
+    """Sample process resource counters."""
+    from ..application.upstream_tools import sample_windows_process as _sample
+
+    _compat(lambda: _sample(pid, duration=duration, interval=interval))
+
+
 @app.command("inspect-analysis-settings")
 def inspect_analysis_settings() -> None:
     """Show effective analysis/MCP settings without secrets."""
@@ -3878,6 +3919,271 @@ def audit_release_exposure(path: str = typer.Argument(...)) -> None:
     from ..application.upstream_extras import audit_release_exposure as _audit
 
     _compat(lambda: _audit(path))
+
+
+@app.command("inspect-file-strings")
+def inspect_file_strings(
+    path: str = typer.Argument(...),
+    min_length: int = typer.Option(4, "--min-length", min=4, max=256),
+    limit: int = typer.Option(200, "--limit", min=1, max=10000),
+    provider: str | None = typer.Option(None, "--provider"),
+) -> None:
+    """List printable strings in a local file."""
+    _run(
+        "inspect_file_strings",
+        path,
+        provider,
+        {"min_length": min_length, "limit": limit},
+    )
+
+
+@app.command("identify-native-toolchain")
+def identify_native_toolchain(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Identify native compiler/toolchain hints."""
+    _run("identify_native_toolchain", path, provider, {})
+
+
+@app.command("inspect-cargo-manifest")
+def inspect_cargo_manifest(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Inspect Cargo.toml package metadata."""
+    _run("inspect_cargo_manifest", path, provider, {})
+
+
+@app.command("inspect-python-wheel")
+def inspect_python_wheel(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Inspect Python wheel metadata and RECORD coverage."""
+    _run("inspect_python_wheel", path, provider, {})
+
+
+@app.command("inspect-uniffi-library")
+def inspect_uniffi_library(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Inventory UniFFI export candidates."""
+    _run("inspect_uniffi_library", path, provider, {})
+
+
+@app.command("inspect-firmware-architecture-candidates")
+def inspect_firmware_architecture_candidates(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Rank likely firmware CPU architectures."""
+    _run("inspect_firmware_architecture_candidates", path, provider, {})
+
+
+@app.command("inspect-firmware-vector-table")
+def inspect_firmware_vector_table(
+    path: str = typer.Argument(...),
+    endian: str = typer.Option("little", "--endian"),
+    entries: int = typer.Option(64, "--entries", min=1, max=256),
+    provider: str | None = typer.Option(None, "--provider"),
+) -> None:
+    """Inspect candidate firmware vector table words."""
+    _run(
+        "inspect_firmware_vector_table",
+        path,
+        provider,
+        {"endian": endian, "entries": entries},
+    )
+
+
+@app.command("inspect-jvm-members")
+def inspect_jvm_members(
+    path: str = typer.Argument(...),
+    class_name: str | None = typer.Option(None, "--class-name"),
+    provider: str | None = typer.Option(None, "--provider"),
+) -> None:
+    """List JVM class fields and methods."""
+    _run("inspect_jvm_members", path, provider, {"class_name": class_name})
+
+
+@app.command("inspect-jvm-decompiler")
+def inspect_jvm_decompiler(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Report available JVM decompiler backends."""
+    _run("inspect_jvm_decompiler", path, provider, {})
+
+
+@app.command("decompile-jvm-artifact")
+def decompile_jvm_artifact(
+    path: str = typer.Argument(...),
+    decompiler: str = typer.Option("auto", "--decompiler"),
+    provider: str | None = typer.Option(None, "--provider"),
+) -> None:
+    """Decompile a JVM class or archive."""
+    _run("decompile_jvm_artifact", path, provider, {"decompiler": decompiler})
+
+
+@app.command("cluster-artifacts")
+def cluster_artifacts(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("cluster_artifacts", "path", provider, {})
+
+
+@app.command("derive-byte-signature")
+def derive_byte_signature(
+    path: str = typer.Argument(...),
+    offset: int = typer.Option(0, "--offset"),
+    length: int = typer.Option(32, "--length"),
+    provider: str | None = typer.Option(None, "--provider"),
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("derive_byte_signature", "path", provider, {"offset": offset, "length": length})
+
+
+@app.command("inspect-yara-matches")
+def inspect_yara_matches(
+    path: str = typer.Argument(...),
+    rule_path: str = typer.Option(..., "--rule-path"),
+    provider: str | None = typer.Option(None, "--provider"),
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("inspect_yara_matches", "path", provider, {"rule_path": rule_path})
+
+
+@app.command("inspect-macho-function-starts")
+def inspect_macho_function_starts(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("inspect_macho_function_starts", "path", provider, {})
+
+
+@app.command("recover-protobuf-descriptors")
+def recover_protobuf_descriptors(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("recover_protobuf_descriptors", "path", provider, {})
+
+
+@app.command("inventory-managed-features")
+def inventory_managed_features(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("inventory_managed_features", "path", provider, {})
+
+
+@app.command("inspect-provisioning-profile")
+def inspect_provisioning_profile(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("inspect_provisioning_profile", "path", provider, {})
+
+
+@app.command("inspect-delphi-map")
+def inspect_delphi_map(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("inspect_delphi_map", "path", provider, {})
+
+
+@app.command("inspect-esp-nvs")
+def inspect_esp_nvs(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("inspect_esp_nvs", "path", provider, {})
+
+
+@app.command("decode-solidity-abi-payload")
+def decode_solidity_abi_payload(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("decode_solidity_abi_payload", "path", provider, {})
+
+
+@app.command("map-solidity-source")
+def map_solidity_source(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("map_solidity_source", "path", provider, {})
+
+
+@app.command("verify-solidity-metadata")
+def verify_solidity_metadata(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("verify_solidity_metadata", "path", provider, {})
+
+
+@app.command("inspect-baml")
+def inspect_baml(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("inspect_baml", "path", provider, {})
+
+
+@app.command("inspect-labview-artifact")
+def inspect_labview_artifact(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("inspect_labview_artifact", "path", provider, {})
+
+
+@app.command("inspect-evtx-archive")
+def inspect_evtx_archive(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("inspect_evtx_archive", "path", provider, {})
+
+
+@app.command("inspect-windows-minidump")
+def inspect_windows_minidump(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("inspect_windows_minidump", "path", provider, {})
+
+
+@app.command("inspect-nettrace")
+def inspect_nettrace(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("inspect_nettrace", "path", provider, {})
+
+
+@app.command("inspect-firmware-mmio")
+def inspect_firmware_mmio(
+    path: str = typer.Argument(...),
+    min_address: int = typer.Option(0x40000000, "--min-address"),
+    max_address: int = typer.Option(0x60000000, "--max-address"),
+    provider: str | None = typer.Option(None, "--provider"),
+) -> None:
+    """Upstream 7.x static reader."""
+    _run(
+        "inspect_firmware_mmio",
+        "path",
+        provider,
+        {"min_address": min_address, "max_address": max_address},
+    )
+
+
+@app.command("inspect-procedure-hardware-instructions")
+def inspect_procedure_hardware_instructions(
+    path: str = typer.Argument(...), provider: str | None = typer.Option(None, "--provider")
+) -> None:
+    """Upstream 7.x static reader."""
+    _run("inspect_procedure_hardware_instructions", "path", provider, {})
 
 
 @app.command("inspect-elf-unwind-ranges")

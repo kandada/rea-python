@@ -1,6 +1,6 @@
 # Upstream Gap Matrix
 
-Baseline: upstream `morluto/rea` **6.10.1** vs local `rea-mcp` **0.1.76**.
+Baseline: upstream `morluto/rea` **7.2.0** (main tool list 301) vs local `rea-mcp` **0.1.82**.
 
 This matrix is the working contract for the two-batch parity effort. It tracks
 capability, not just command names. A command can exist locally while its
@@ -19,14 +19,14 @@ implementation is shallow, provider-gated, or externally unavailable.
 
 | Metric | Value |
 |---|---:|
-| Upstream advertised tools | 269 |
-| Local MCP tools | 354 |
-| Upstream tools with an exact local name | 269 |
+| Upstream advertised tools | 301 |
+| Local MCP tools | 386 |
+| Upstream tools with an exact local name | 301 |
 | Missing upstream tool names | 0 |
 | Local-only tools | 85 |
 | Upstream providers externally unavailable in a clean environment | 16 provider groups |
 
-The 354 count is not evidence of parity: it includes 85 local extensions
+The 386 count is not evidence of parity: it includes 85 local extensions
 (`craft`, `project`, Java, packaged readers, debug adapters, etc.).
 
 ## Domain matrix
@@ -151,9 +151,9 @@ Completed in the foundation pass:
 - `decompile_all`, `inspect_native_dispatch_metadata`, and
   `update_analysis_settings`.
 
-Batch 1 and Batch 2 tool-surface parity are complete. Upstream 6.10.1 tool names are all represented locally.
+Upstream 6.10.1 tool-surface parity is complete. Upstream 7.x added 32 names; all 32 are represented locally.
 
-Depth pass: optional JavaScript upstream bridge, Wakaru source recovery adapter, UEFI FFS files/sections plus GUID LZMA, ELF FDE range decoding with aligned/indirect pointers, JavaScript module fact tracing, and offline NTFS MFT/USN correlation.
+Depth pass: optional JavaScript upstream bridge, Wakaru source recovery adapter, UEFI FFS files/sections plus GUID LZMA, ELF FDE range decoding with aligned/indirect pointers, JavaScript module fact tracing, offline NTFS MFT/USN correlation, selected upstream 7.x value tools, unified delivery.next summaries, and retry_class/failure_kind error metadata.
 - Provider availability and target-mismatch improvements.
 - `package.json` directories no longer misdetected as ASAR.
 - Provider `available` / `unavailable_operations` reporting.
@@ -161,3 +161,44 @@ Depth pass: optional JavaScript upstream bridge, Wakaru source recovery adapter,
 - Target mismatch errors include format and remediation.
 - Evidence/unknown persistence and Evidence query commands.
 - Java format/class-name/CFR/nested-archive improvements.
+
+## Upstream 7.x delta
+
+Implemented locally from the 7.x additions:
+
+- `inspect_file_strings`
+- `identify_native_toolchain`
+- `inspect_cargo_manifest`
+- `inspect_python_wheel`
+- `inspect_firmware_architecture_candidates`
+- `inspect_firmware_vector_table`
+- `inspect_jvm_members`
+- `inspect_jvm_decompiler`
+- `decompile_jvm_artifact`
+- `cluster_artifacts`
+- `derive_byte_signature`
+- `inspect_yara_matches`
+- `inspect_macho_function_starts`
+- `recover_protobuf_descriptors`
+- `inventory_managed_features`
+- `inspect_provisioning_profile`
+- `inspect_delphi_map`
+- `inspect_esp_nvs`
+- `decode_solidity_abi_payload`
+- `map_solidity_source`
+- `verify_solidity_metadata`
+- `inspect_baml`
+- `inspect_labview_artifact`
+- `inspect_evtx_archive`
+- `inspect_windows_minidump`
+- `inspect_nettrace`
+- `inspect_firmware_mmio`
+- `inspect_procedure_hardware_instructions`
+- `search_instructions`
+- `define_native_data_types`
+- `sample_windows_process`
+
+Remaining upstream 7.x names:
+
+None.
+

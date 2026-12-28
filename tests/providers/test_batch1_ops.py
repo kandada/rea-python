@@ -560,3 +560,16 @@ def test_elf_encoded_pointer_aligned_and_indirect() -> None:
     )
     assert value == 0x2000
     assert cursor == 4
+
+
+def test_uefi_provider_error_paths(tmp_path: Path) -> None:
+    from rea_mcp.providers.uefi import UefiProvider
+
+    path = tmp_path / "plain.bin"
+    path.write_bytes(b"not firmware")
+    provider = UefiProvider()
+    result = provider.analyze("inspect_uefi_firmware", _target(path), {}, None)
+    assert result.ok
+    assert result.value.result["volume_count"] == 0
+    assert not provider.analyze("extract_uefi_firmware", _target(path), {}, None).ok
+    assert not provider.analyze("not_an_operation", _target(path), {}, None).ok

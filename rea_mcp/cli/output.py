@@ -155,6 +155,12 @@ def emit_json(payload: Any, *, force: bool = False) -> None:
             "result_bytes": len(encoded),
             "output_path": str(destination),
             "sha256": full_digest,
+            "delivery": {
+                "kind": "output-file",
+                "next": {"kind": "file", "path": str(destination)},
+                "budget_bytes": budget,
+                "result_bytes": len(encoded),
+            },
             "summary": _summary(payload),
         }
         text = json.dumps(

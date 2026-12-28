@@ -210,3 +210,24 @@ def test_upstream_javascript_bridge(tmp_path: Path, monkeypatch) -> None:
     assert result.ok
     assert result.value.result["bridge"] is True
     assert result.value.result["module_count"] == 7
+
+
+def test_upstream_javascript_bridge_errors(tmp_path: Path, monkeypatch) -> None:
+    import sys
+
+    app = _app(tmp_path, {"main.js": "const x = 1;\n"})
+    failing = tmp_path / "fail.py"
+    failing.write_text("raise SystemExit(2)\n", encoding="utf-8")
+    monkeypatch.setenv("REA_UPSTREAM_REA_COMMAND", f"{sys.executable} {failing}")
+    result = JavaScriptApplicationProvider().analyze(
+        "analyze_javascript_application", _target(app), {}, None
+    )
+    assert not result.ok
+    invalid = tmp_path / "invalid.py"
+    invalid.write_text("print('not-json')\n", encoding="utf-8")
+    monkeypatch.setenv("REA_UPSTREAM_REA_COMMAND", f"{sys.executable} {invalid}")
+    result = JavaScriptApplicationProvider().analyze(
+        "analyze_javascript_application", _target(app), {}, None
+    )
+    assert not result.ok
+    assert "invalid JSON" in result.error.message

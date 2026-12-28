@@ -614,3 +614,14 @@ def test_mcp_budget_error_keeps_envelope_and_evidence(monkeypatch: Any) -> None:
         assert "ev_test" in text
     else:
         raise AssertionError("budget was not enforced")
+
+
+def test_budget_summary_has_delivery_next(monkeypatch) -> None:
+    from rea_mcp.server.app import _guard_analysis_result
+
+    monkeypatch.setenv("REA_MCP_MAX_RESPONSE_BYTES", "1024")
+    payload = {"evidence_id": "ev_x", "normalized_result": {"x": "y" * 2000}}
+    result = _guard_analysis_result(payload)
+    assert result["truncated"] is True
+    assert result["delivery"]["next"]["evidence_id"] == "ev_x"
+    assert result["delivery"]["budget_bytes"] == 1024

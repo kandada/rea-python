@@ -28,6 +28,9 @@ _OPERATIONS = (
     "inspect_java_class",
     "search_java_classes",
     "decompile_java_class",
+    "inspect_jvm_members",
+    "inspect_jvm_decompiler",
+    "decompile_jvm_artifact",
 )
 _ACCESS = {
     0x0001: "public",
@@ -391,20 +394,46 @@ class JavaProvider(AnalysisProvider):
                     provider=self.identity(),
                 )
             )
-        if operation == "inspect_java_class":
+        if operation == "inspect_jvm_decompiler":
+            return ok(
+                AnalysisExecution(
+                    result={
+                        "format": "jvm-decompiler",
+                        "java": _java(),
+                        "vineflower": _vineflower(),
+                        "cfr": _cfr(),
+                        "available": bool((_vineflower() or _cfr()) and _java()),
+                    },
+                    provider=self.identity(),
+                )
+            )
+        if operation == "inspect_java_class" or operation == "inspect_jvm_members":
             try:
                 parsed = _parse_class(_read_class(path, parameters.get("class_name")))
             except (OSError, ValueError, zipfile.BadZipFile, KeyError) as cause:
                 return err(AnalysisInputError(operation=operation, message=str(cause)))
             resolved = {"class_name": parsed.get("class")} if parsed.get("class") else None
+            result_payload = (
+                {
+                    "format": "jvm-members",
+                    "class": parsed.get("class"),
+                    "super": parsed.get("super"),
+                    "fields": parsed.get("fields") or [],
+                    "methods": parsed.get("methods") or [],
+                    "field_count": parsed.get("field_count"),
+                    "method_count": parsed.get("method_count"),
+                }
+                if operation == "inspect_jvm_members"
+                else parsed
+            )
             return ok(
                 AnalysisExecution(
-                    result=parsed,
+                    result=result_payload,
                     provider=self.identity(),
                     resolved_parameters=resolved,
                 )
             )
-        if operation == "decompile_java_class":
+        if operation in ("decompile_java_class", "decompile_jvm_artifact"):
             choice = str(
                 parameters.get("decompiler") or os.environ.get("REA_JAVA_DECOMPILER") or "auto"
             ).lower()

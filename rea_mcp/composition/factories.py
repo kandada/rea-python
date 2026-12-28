@@ -71,6 +71,9 @@ from ..providers.rust import RustBinaryProvider
 from ..providers.signals import SignalCaptureProvider
 from ..providers.sqlite import SqliteDatabaseProvider
 from ..providers.uefi import UefiProvider
+from ..providers.upstream7 import Upstream7Provider
+from ..providers.upstream7_more import Upstream7MoreProvider
+from ..providers.upstream7_more2 import Upstream7RemainingProvider
 from ..providers.upstream68 import Upstream68Provider
 from ..providers.v8_cache import V8CodeCacheProvider
 from ..providers.wasm import WasmArtifactProvider
@@ -149,6 +152,9 @@ def build_providers() -> list[AnalysisProvider]:
         V8CodeCacheProvider(),
         PeUnwindProvider(),
         NtfsJournalProvider(),
+        Upstream7Provider(),
+        Upstream7MoreProvider(),
+        Upstream7RemainingProvider(),
     ]
 
 

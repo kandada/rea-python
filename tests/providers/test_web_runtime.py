@@ -511,3 +511,22 @@ def test_wakaru_recovery_adapter(tmp_path: Path, monkeypatch) -> None:
     assert result.ok, result
     assert result.value.result["engine"] == "wakaru"
     assert result.value.result["source_count"] == 1
+
+
+def test_wakaru_without_command_requires_config(tmp_path: Path, monkeypatch) -> None:
+    from rea_mcp.domain.binary_target import parse_binary_target
+    from rea_mcp.providers.web_runtime import WebRuntimeProvider
+
+    monkeypatch.delenv("REA_WAKARU_COMMAND", raising=False)
+    source = tmp_path / "bundle.js"
+    source.write_text("var x=1", encoding="utf-8")
+    target = parse_binary_target(source)
+    assert target.ok
+    result = WebRuntimeProvider().analyze(
+        "recover_javascript_sources",
+        target.value,
+        {"path": str(source), "output": str(tmp_path / "out")},
+        None,
+    )
+    assert not result.ok
+    assert "REA_WAKARU_COMMAND" in result.error.message

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
 
 from ..config.settings import AppConfig
-from ..domain.analysis_error import AnalysisInputError
+from ..domain.analysis_error import AnalysisCapabilityUnavailableError, AnalysisInputError
 from ..domain.binary_target import parse_binary_target
 from ..providers.formats.io import open_target
 from ..providers.formats.macho import parse_fat_macho
@@ -274,6 +275,98 @@ def decompile_all(
     return {"function_count": len(functions), "functions": functions}
 
 
+def search_instructions(path: str, query: str, *, limit: int = 100) -> dict[str, Any]:
+    source = Path(path).expanduser()
+    if not source.is_file():
+        raise AnalysisInputError(operation="search_instructions", message=f"Not found: {path}")
+    text = source.read_text(encoding="utf-8", errors="replace")
+    needle = query.lower()
+    rows = []
+    for line_number, line in enumerate(text.splitlines(), 1):
+        if needle in line.lower():
+            rows.append({"line": line_number, "text": line[:500]})
+            if len(rows) >= max(1, min(limit, 10000)):
+                break
+    return {"path": str(source), "query": query, "count": len(rows), "matches": rows}
+
+
+def define_native_data_types(
+    definitions: list[dict[str, Any]], *, project: str | None = None
+) -> dict[str, Any]:
+    if not isinstance(definitions, list) or not definitions:
+        raise AnalysisInputError(
+            operation="define_native_data_types", message="definitions must be a non-empty list"
+        )
+    normalized = []
+    for item in definitions:
+        if not isinstance(item, dict) or not item.get("name") or not item.get("kind"):
+            raise AnalysisInputError(
+                operation="define_native_data_types",
+                message="each definition needs name and kind",
+            )
+        normalized.append(
+            {
+                "name": str(item["name"]),
+                "kind": str(item["kind"]),
+                "members": item.get("members") or [],
+            }
+        )
+    from .evidence_store import discover_store
+
+    root = discover_store(project=project).root
+    destination = root / ".rea" / "native-data-types.json"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    existing: list[dict[str, Any]] = []
+    if destination.is_file():
+        try:
+            payload = json.loads(destination.read_text(encoding="utf-8"))
+            if isinstance(payload, list):
+                existing = [item for item in payload if isinstance(item, dict)]
+        except ValueError:
+            existing = []
+    by_name: dict[str, Any] = {str(item.get("name")): item for item in existing}
+    by_name.update({str(item["name"]): item for item in normalized})
+    destination.write_text(
+        json.dumps(list(by_name.values()), indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    return {"path": str(destination), "defined_count": len(normalized), "total_count": len(by_name)}
+
+
+def sample_windows_process(
+    pid: int, *, duration: float = 1.0, interval: float = 0.2
+) -> dict[str, Any]:
+    from ..providers.external import optional_import
+
+    psutil = optional_import("psutil")
+    if psutil is None:
+        raise AnalysisCapabilityUnavailableError(
+            message="psutil is required for process sampling",
+            provider_id="upstream7",
+            operation="sample_windows_process",
+            reason="provider_unavailable",
+            remediation_action="Install the optional 'psutil' package.",
+        )
+    process = psutil.Process(pid)
+    samples = []
+    deadline = time.monotonic() + max(0.0, min(duration, 300.0))
+    while True:
+        memory = process.memory_info().rss
+        sample = {
+            "timestamp": time.time(),
+            "cpu_percent": process.cpu_percent(interval=None),
+            "rss_bytes": memory,
+            "threads": process.num_threads(),
+        }
+        if hasattr(process, "num_handles"):
+            sample["handles"] = process.num_handles()
+        samples.append(sample)
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(max(0.05, min(interval, 60.0)))
+    return {"pid": pid, "sample_count": len(samples), "samples": samples}
+
+
 def export_environment_bundle(
     manifest: str,
     evidence: str,
@@ -484,6 +577,7 @@ def inspect_playwright_trace(path: str) -> dict[str, Any]:
 
 __all__ = [
     "decompile_all",
+    "define_native_data_types",
     "discover_tools",
     "export_environment_bundle",
     "inspect_analysis_settings",
@@ -493,6 +587,8 @@ __all__ = [
     "list_architectures",
     "read_guidance_section",
     "reset_investigation",
+    "sample_windows_process",
     "search_guidance",
+    "search_instructions",
     "update_analysis_settings",
 ]
